@@ -166,13 +166,13 @@ GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
 info()  { echo -e "${GREEN}[CHROOT]${NC}  $*"; }
 warn()  { echo -e "${YELLOW}[CHROOT]${NC}  $*"; }
 
-BOOT_MODE="${BOOT_MODE}"
-INIT_SYSTEM="${INIT_SYSTEM}"
-NEW_HOSTNAME="${NEW_HOSTNAME}"
-GRUB_DISK="${GRUB_DISK}"
+BOOT_MODE="$1"
+INIT_SYSTEM="$2"
+NEW_HOSTNAME="$3"
+GRUB_DISK="$4"
 
 # =============================================================================
-# APK
+# APK — Artix Package Manager
 # =============================================================================
 cat > /usr/bin/apk <<'APK_EOF'
 #!/bin/bash
@@ -206,7 +206,10 @@ while [[ $# -gt 0 ]]; do
         sync) ACTION="sync"; shift ;;
         check|-c|--check) ACTION="check"; shift ;;
         --path|-p)
-            [[ $# -ge 2 ]] || { echo -e "${RED}[FAIL]${NC} --path requires a manifest path."; exit 1; }
+            [[ $# -ge 2 ]] || {
+                echo -e "${RED}[FAIL]${NC} --path requires a manifest path."
+                exit 1
+            }
             MANIFEST="$2"
             shift 2
             ;;
@@ -224,7 +227,10 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-[[ -f "$MANIFEST" ]] || { echo -e "${RED}[FAIL]${NC} Manifest '$MANIFEST' not found!"; exit 1; }
+[[ -f "$MANIFEST" ]] || {
+    echo -e "${RED}[FAIL]${NC} Manifest '$MANIFEST' not found!"
+    exit 1
+}
 
 mkdir -p "$STATE_DIR"
 
@@ -236,10 +242,12 @@ if [[ "$ACTION" == "sync" ]]; then
 fi
 
 INIT="systemd"
+
 declare -a DECLARED_PKGS=()
 declare -a META_PKGS=()
 declare -a SERVICE_PKGS=()
 declare -a ENABLED_SERVICES=()
+
 declare -A USERS=()
 declare -A USER_GROUPS=()
 declare -A USER_SHELLS=()
@@ -256,6 +264,7 @@ parse_list() {
     local body="$1" item
     body="${body//,/ }"
     read -ra _items <<< "$body"
+
     for item in "${_items[@]}"; do
         item="$(trim "$item")"
         [[ -n "$item" ]] && printf '%s\n' "$item"
@@ -293,39 +302,49 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             USER_GROUPS["$CURRENT_USER"]="${BASH_REMATCH[1]}"
             continue
         fi
+
         if [[ "$line" =~ ^shell[[:space:]]*=[[:space:]]*(.*)$ ]]; then
             USER_SHELLS["$CURRENT_USER"]="$(trim "${BASH_REMATCH[1]}")"
             continue
         fi
     fi
 
-    if [[ "$SECTION" == "user-services" && "$line" =~ ^([^=]+)=[[:space:]]*\{(.*)\}$ ]]; then
+    if [[ "$SECTION" == "user-services" &&
+          "$line" =~ ^([^=]+)=[[:space:]]*\{(.*)\}$ ]]; then
         user="$(trim "${BASH_REMATCH[1]}")"
         USER_SERVICES["$user"]="${BASH_REMATCH[2]}"
         continue
     fi
 
     if [[ "$line" =~ ^metapkgs[[:space:]]*=[[:space:]]*\{(.*)\}$ ]]; then
-        [[ "$SECTION" == "desktop" ]] || { echo -e "${RED}[FAIL]${NC} metapkgs is only valid in [desktop]."; exit 1; }
+        [[ "$SECTION" == "desktop" ]] || {
+            echo -e "${RED}[FAIL]${NC} metapkgs is only valid in [desktop]."
+            exit 1
+        }
+
         while IFS= read -r pkg; do
             [[ -n "$pkg" ]] && META_PKGS+=("$pkg")
         done < <(parse_list "${BASH_REMATCH[1]}")
+
         continue
     fi
 
     if [[ "$line" =~ ^pkgs[[:space:]]*=[[:space:]]*\{(.*)\}$ ]]; then
         while IFS= read -r pkg; do
             [[ -z "$pkg" ]] && continue
+
             if [[ "$SECTION" == "services" ]]; then
                 SERVICE_PKGS+=("$pkg")
             else
                 DECLARED_PKGS+=("$pkg")
             fi
         done < <(parse_list "${BASH_REMATCH[1]}")
+
         continue
     fi
 
-    if [[ "$SECTION" == "services" && "$line" =~ ^enabled[[:space:]]*=[[:space:]]*\{(.*)\}$ ]]; then
+    if [[ "$SECTION" == "services" &&
+          "$line" =~ ^enabled[[:space:]]*=[[:space:]]*\{(.*)\}$ ]]; then
         while IFS= read -r service; do
             [[ -n "$service" ]] && ENABLED_SERVICES+=("$service")
         done < <(parse_list "${BASH_REMATCH[1]}")
@@ -334,7 +353,10 @@ done < "$MANIFEST"
 
 case "$INIT" in
     systemd|openrc|runit|dinit|s6) ;;
-    *) echo -e "${RED}[FAIL]${NC} Invalid init '$INIT'."; exit 1 ;;
+    *)
+        echo -e "${RED}[FAIL]${NC} Invalid init '$INIT'."
+        exit 1
+        ;;
 esac
 
 is_package() {
@@ -356,6 +378,7 @@ declare -a invalid_targets=()
 
 add_package_target() {
     local target="$1"
+
     [[ -n "$target" ]] || return
 
     if is_package "$target" || pacman -Si "$target" &>/dev/null; then
@@ -368,6 +391,7 @@ add_package_target() {
 
 add_meta_target() {
     local target="$1"
+
     [[ -n "$target" ]] || return
 
     if ! is_group "$target"; then
@@ -477,13 +501,17 @@ for entry in "${PREVIOUS_TARGETS[@]}"; do
         elif is_package "$target"; then
             REMOVED_PACKAGES+=("$target")
         fi
-    elif [[ "$kind" == "group" && "${desired_target_kind[$target]}" == "group" ]]; then
+
+    elif [[ "$kind" == "group" &&
+            "${desired_target_kind[$target]}" == "group" ]]; then
+
         current_members="${desired_group_members[$target]}"
 
         while IFS= read -r member; do
             [[ -n "$member" ]] || continue
 
-            if ! grep -qxF "$member" <<< "$current_members" && is_package "$member"; then
+            if ! grep -qxF "$member" <<< "$current_members" &&
+               is_package "$member"; then
                 REMOVED_PACKAGES+=("$member")
             fi
         done < <(tr ' ' '\n' <<< "$members")
@@ -515,7 +543,8 @@ if [[ ${#REMOVED_TARGETS[@]} -gt 0 ]]; then
 fi
 
 if [[ "$ACTION" == "check" ]]; then
-    if [[ ${#MISSING_TARGETS[@]} -gt 0 || ${#REMOVED_TARGETS[@]} -gt 0 ]]; then
+    if [[ ${#MISSING_TARGETS[@]} -gt 0 ||
+          ${#REMOVED_TARGETS[@]} -gt 0 ]]; then
         echo -e "${YELLOW}[CHECK]${NC} Declarative package state differs from the manifest."
         exit 1
     fi
@@ -557,7 +586,9 @@ for user in "${!USERS[@]}"; do
     desired_shell["$user"]="${USER_SHELLS[$user]-/usr/bin/bash}"
 done
 
-mapfile -t PREVIOUS_USERS < <(cat "$USER_STATE" 2>/dev/null | sort -u || true)
+mapfile -t PREVIOUS_USERS < <(
+    cat "$USER_STATE" 2>/dev/null | sort -u || true
+)
 
 USER_ADDED=()
 USER_REMOVED=()
@@ -574,8 +605,18 @@ user_is_converged() {
     local wanted_groups actual_groups
 
     wanted_groups="$(parse_list "${desired_groups[$user]}")"
-    actual_groups="$(id -nG "$user" | tr ' ' '\n' | grep -vx "$(id -gn "$user")" | sort || true)"
-    wanted_groups="$(printf '%s\n' "$wanted_groups" | sed '/^[[:space:]]*$/d' | sort)"
+    actual_groups="$(
+        id -nG "$user" |
+        tr ' ' '\n' |
+        grep -vx "$(id -gn "$user")" |
+        sort || true
+    )"
+
+    wanted_groups="$(
+        printf '%s\n' "$wanted_groups" |
+        sed '/^[[:space:]]*$/d' |
+        sort
+    )"
 
     [[ "$actual_groups" == "$wanted_groups" ]]
 }
@@ -591,7 +632,8 @@ done
 for user in "${PREVIOUS_USERS[@]}"; do
     [[ -n "$user" ]] || continue
 
-    if [[ -z "${desired_user[$user]+x}" ]] && id "$user" &>/dev/null; then
+    if [[ -z "${desired_user[$user]+x}" ]] &&
+       id "$user" &>/dev/null; then
         USER_REMOVED+=("$user")
     fi
 done
@@ -656,8 +698,9 @@ for user in "${USER_CHANGED[@]}"; do
     fi
 done
 
+# =============================================================================
 # System services
-
+# =============================================================================
 service_enable() {
     local service="$1"
 
@@ -665,21 +708,43 @@ service_enable() {
         systemd)
             systemctl enable "$service"
             ;;
+
         openrc)
             rc-update add "$service" default
             ;;
+
+        runit)
+            mkdir -p /etc/runit/runsvdir/default
+
+            if [[ -d "/etc/runit/sv/$service" ]]; then
+                ln -sfn "/etc/runit/sv/$service" \
+                    "/etc/runit/runsvdir/default/$service"
+            else
+                echo -e "${YELLOW}[WARN]${NC} runit service '$service' not found."
+                return 1
+            fi
+            ;;
+
         dinit)
             mkdir -p /etc/dinit.d/boot.d
-            [[ -e "/etc/dinit.d/$service" ]] || return 0
-            ln -sfn "../$service" "/etc/dinit.d/boot.d/$service"
+
+            if [[ -e "/etc/dinit.d/$service" ]]; then
+                ln -sfn "../$service" "/etc/dinit.d/boot.d/$service"
+            else
+                echo -e "${YELLOW}[WARN]${NC} dinit service '$service' not found."
+                return 1
+            fi
             ;;
-        runit)
-            [[ -e "/etc/runit/sv/$service" ]] || return 0
-            ln -sfn "/etc/runit/sv/$service" "/etc/runit/runsvdir/default/$service"
-            ;;
+
         s6)
             mkdir -p /etc/s6/adminsv/default/contents.d
-            touch "/etc/s6/adminsv/default/contents.d/$service"
+
+            if [[ -d "/etc/s6/sv/$service" ||
+                  -d "/etc/s6/rc/compiled/$service" ]]; then
+                touch "/etc/s6/adminsv/default/contents.d/$service"
+            else
+                touch "/etc/s6/adminsv/default/contents.d/$service"
+            fi
             ;;
     esac
 }
@@ -691,15 +756,19 @@ service_disable() {
         systemd)
             systemctl disable "$service" || true
             ;;
+
         openrc)
             rc-update del "$service" default || true
             ;;
-        dinit)
-            rm -f "/etc/dinit.d/boot.d/$service"
-            ;;
+
         runit)
             rm -f "/etc/runit/runsvdir/default/$service"
             ;;
+
+        dinit)
+            rm -f "/etc/dinit.d/boot.d/$service"
+            ;;
+
         s6)
             rm -f "/etc/s6/adminsv/default/contents.d/$service"
             ;;
@@ -712,7 +781,9 @@ for service in "${ENABLED_SERVICES[@]}"; do
     wanted_services["$service"]=1
 done
 
-mapfile -t OLD_SERVICES < <(cat "$SERVICE_STATE" 2>/dev/null | sort -u || true)
+mapfile -t OLD_SERVICES < <(
+    cat "$SERVICE_STATE" 2>/dev/null | sort -u || true
+)
 
 declare -A old_services=()
 
@@ -727,15 +798,20 @@ service_is_enabled() {
         systemd)
             systemctl is-enabled --quiet "$service" 2>/dev/null
             ;;
+
         openrc)
-            rc-update show default 2>/dev/null | grep -Eq "(^|[[:space:]])${service}([[:space:]]|$)"
+            rc-update show default 2>/dev/null |
+                grep -Eq "(^|[[:space:]])${service}([[:space:]]|$)"
             ;;
-        dinit)
-            [[ -L "/etc/dinit.d/boot.d/$service" ]]
-            ;;
+
         runit)
             [[ -L "/etc/runit/runsvdir/default/$service" ]]
             ;;
+
+        dinit)
+            [[ -L "/etc/dinit.d/boot.d/$service" ]]
+            ;;
+
         s6)
             [[ -e "/etc/s6/adminsv/default/contents.d/$service" ]]
             ;;
@@ -743,7 +819,9 @@ service_is_enabled() {
 }
 
 for service in "${!wanted_services[@]}"; do
-    if [[ -z "${old_services[$service]+x}" ]] || ! service_is_enabled "$service"; then
+    if [[ -z "${old_services[$service]+x}" ]] ||
+       ! service_is_enabled "$service"; then
+
         echo -e "${CYAN}[ENABLE]${NC} $service"
         service_enable "$service"
     fi
@@ -756,14 +834,14 @@ for service in "${!old_services[@]}"; do
     fi
 done
 
+# =============================================================================
 # User services
-
+# =============================================================================
 user_service_enable() {
     local user="$1" service="$2"
-    local home uid
+    local home
 
     home="$(getent passwd "$user" | cut -d: -f6)"
-    uid="$(id -u "$user")"
 
     case "$INIT" in
         systemd)
@@ -778,6 +856,7 @@ user_service_enable() {
 
             chown -R "$user:$user" "$home/.config/systemd"
             ;;
+
         openrc)
             mkdir -p "$home/.config/rc/runlevels/default"
 
@@ -790,6 +869,7 @@ user_service_enable() {
 
             chown -R "$user:$user" "$home/.config/rc"
             ;;
+
         dinit)
             local user_dinit_dir="$home/.config/dinit.d"
             mkdir -p "$user_dinit_dir/boot.d"
@@ -824,16 +904,20 @@ user_service_disable() {
         systemd)
             rm -f "$home/.config/systemd/user/default.target.wants/$service.service"
             ;;
+
         openrc)
             rm -f "$home/.config/rc/runlevels/default/$service"
             ;;
+
         dinit)
             rm -f "$home/.config/dinit.d/boot.d/$service"
             ;;
     esac
 }
 
-mapfile -t OLD_USER_SERVICES < <(cat "$USER_SERVICE_STATE" 2>/dev/null || true)
+mapfile -t OLD_USER_SERVICES < <(
+    cat "$USER_SERVICE_STATE" 2>/dev/null || true
+)
 
 declare -A wanted_user_services=()
 declare -A old_user_services=()
@@ -894,29 +978,12 @@ APK_EOF
 chmod +x /usr/bin/apk
 
 # =============================================================================
-# Pacman configuration
-# =============================================================================
-info "Configuring pacman and multilib..."
-pacman -S artix-archlinux-support --noconfirm
-sed -i 's/^#Color/Color/' /etc/pacman.conf
-sed -i 's/^#ParallelDownloads/ParallelDownloads/' /etc/pacman.conf
-
-if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
-    cat >> /etc/pacman.conf <<EOF
-
-[multilib]
-Include = /etc/pacman.d/mirrorlist-arch
-EOF
-fi
-
-pacman -Sy --noconfirm
-
-# =============================================================================
 # System configuration
 # =============================================================================
 hwclock --systohc
+pacman -Sy --noconfirm
 
-echo "${NEW_HOSTNAME}" > /etc/hostname
+echo "$NEW_HOSTNAME" > /etc/hostname
 
 cat > /etc/hosts <<EOF
 127.0.0.1   localhost
@@ -925,83 +992,51 @@ cat > /etc/hosts <<EOF
 EOF
 
 # =============================================================================
-# Declarative configuration
+# Multilib
 # =============================================================================
-mkdir -p /etc/artix
+sed -i '/^\[multilib\]/,/^$/s/^#Include = /Include = /' /etc/pacman.conf
+
+if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
+    cat >> /etc/pacman.conf <<EOF
+
+[multilib]
+Include = /etc/pacman.d/mirrorlist
+EOF
+fi
+
+# =============================================================================
+# APK configuration
+# =============================================================================
+mkdir -p /etc/artix /var/lib/apk
 
 cat > /etc/artix/apk.conf <<EOF
+# =============================================================================
+# Artix Package Manager configuration
+# =============================================================================
+
 init = ${INIT_SYSTEM}
 
 [packages]
-pkgs = {
-    base,
-    base-devel,
-    linux,
-    linux-firmware,
-    sof-firmware,
-    vim,
-    nano
-}
-
-[drivers]
-pkgs = {
-}
+pkgs = { base, base-devel, linux, linux-firmware, sof-firmware, vim, nano }
 
 [services]
-pkgs = {
-    dbus,
-    networkmanager,
-    cronie
-}
+pkgs = { dbus, NetworkManager, cronie }
+enabled = { dbus, elogind, NetworkManager, cronie }
 
-enabled = {
-    dbus,
-    NetworkManager,
-    cronie,
-    elogind
-}
+[drivers]
+pkgs = { }
 
 [desktop]
-metapkgs = {
-}
+metapkgs = { }
 
 [user-services]
 EOF
 
-if [ "${BOOT_MODE}" = "uefi" ]; then
-    sed -i '/    sof-firmware,/a\    grub,\n    efibootmgr' /etc/artix/apk.conf
-else
-    sed -i '/    sof-firmware,/a\    grub' /etc/artix/apk.conf
-fi
-
-if [ "${INIT_SYSTEM}" != "systemd" ]; then
-    sed -i '/^    dbus,$/d' /etc/artix/apk.conf
-    sed -i '/^    networkmanager,$/d' /etc/artix/apk.conf
-    sed -i '/^    cronie,$/d' /etc/artix/apk.conf
-
-    sed -i '/^\[services\]/,/^enabled = {/ s/^    dbus,$/    dbus/' /etc/artix/apk.conf
-    sed -i '/^\[services\]/,/^enabled = {/ s/^    networkmanager,$/    networkmanager/' /etc/artix/apk.conf
-    sed -i '/^\[services\]/,/^enabled = {/ s/^    cronie,$/    cronie/' /etc/artix/apk.conf
-fi
-
 # =============================================================================
-# Init-specific service setup
+# Initial APK sync
 # =============================================================================
-case "${INIT_SYSTEM}" in
-    openrc)
-        pacman -S --noconfirm dbus-openrc networkmanager-openrc cronie-openrc
-        rc-update add elogind default
-        ;;
-    runit)
-        pacman -S --noconfirm dbus-runit networkmanager-runit cronie-runit
-        ;;
-    dinit)
-        pacman -S --noconfirm dbus-dinit networkmanager-dinit cronie-dinit
-        ;;
-    s6)
-        pacman -S --noconfirm dbus-s6 networkmanager-s6 cronie-s6
-        ;;
-esac
+info "Running APK declarative synchronization..."
+/usr/bin/apk sync
 
 # =============================================================================
 # Locales
@@ -1015,12 +1050,12 @@ echo "LANG=en_US.UTF-8" > /etc/locale.conf
 # =============================================================================
 info "Installing GRUB..."
 
-if [ "${BOOT_MODE}" = "uefi" ]; then
+if [ "$BOOT_MODE" = "uefi" ]; then
     pacman -S --noconfirm grub efibootmgr
     grub-install --target=x86_64-efi --efi-directory=/boot/efi
 else
     pacman -S --noconfirm grub
-    grub-install --recheck "${GRUB_DISK}"
+    grub-install --recheck "$GRUB_DISK"
 fi
 
 grub-mkconfig -o /boot/grub/grub.cfg
@@ -1041,29 +1076,34 @@ echo ""
 echo -e "${CYAN}[INPUT]${NC} Would you like to create a new user? (y/n)"
 read -rp "  Choice: " CREATE_USER
 
-if [ "${CREATE_USER}" = "y" ]; then
+if [ "$CREATE_USER" = "y" ]; then
     echo -e "${CYAN}[INPUT]${NC} Enter the new username:"
     read -rp "  Username: " NEW_USER
 
-    if [ -z "${NEW_USER}" ]; then
+    if [ -z "$NEW_USER" ]; then
         warn "No username entered — skipping user creation."
     else
-        useradd -m -G wheel,audio,video,input -s /bin/bash "${NEW_USER}"
-        info "User '${NEW_USER}' created and added to: wheel, audio, video, input"
-        info "Set a password for '${NEW_USER}':"
-        passwd "${NEW_USER}"
+        useradd -m -G wheel,audio,video,input -s /bin/bash "$NEW_USER"
+
+        cat >> /etc/artix/apk.conf <<EOF
+
+[user:${NEW_USER}]
+groups = { wheel, audio, video, input }
+shell = /bin/bash
+EOF
+
+        info "User '$NEW_USER' created and added to: wheel, audio, video, input"
+        info "Set a password for '$NEW_USER':"
+        passwd "$NEW_USER"
+
+        info "Running APK to record declarative user state..."
+        /usr/bin/apk sync
+
         info "User setup complete."
     fi
 else
     info "Skipping user creation."
 fi
-
-# =============================================================================
-# APK initial reconciliation
-# =============================================================================
-info "Running APK declarative reconciliation..."
-
-apk sync
 
 # =============================================================================
 # Done
@@ -1072,6 +1112,9 @@ echo ""
 info "============================================================"
 info " Installation complete!"
 info "============================================================"
+info " APK is installed at: /usr/bin/apk"
+info " Declarative config:   /etc/artix/apk.conf"
+info ""
 info " Exit the chroot and reboot:"
 info ""
 info "   exit"
@@ -1079,11 +1122,6 @@ info "   umount -R /mnt"
 info "   reboot"
 info "============================================================"
 CHROOT_EOF
-
-sed -i "s/__BOOT_MODE__/${BOOT_MODE}/g" /mnt/root/chroot-install.sh 2>/dev/null || true
-sed -i "s/__INIT_SYSTEM__/${INIT_SYSTEM}/g" /mnt/root/chroot-install.sh 2>/dev/null || true
-sed -i "s/__NEW_HOSTNAME__/${NEW_HOSTNAME}/g" /mnt/root/chroot-install.sh 2>/dev/null || true
-sed -i "s/__GRUB_DISK__/${GRUB_DISK}/g" /mnt/root/chroot-install.sh 2>/dev/null || true
 
 chmod +x /mnt/root/chroot-install.sh
 info "In-chroot script written."
@@ -1097,11 +1135,8 @@ info " ENTERING CHROOT"
 info "============================================================"
 echo ""
 
-BOOT_MODE="$BOOT_MODE" \
-INIT_SYSTEM="$INIT_SYSTEM" \
-NEW_HOSTNAME="$NEW_HOSTNAME" \
-GRUB_DISK="${GRUB_DISK:-}" \
-artix-chroot /mnt /bin/bash /root/chroot-install.sh
+artix-chroot /mnt /bin/bash /root/chroot-install.sh \
+    "$BOOT_MODE" "$INIT_SYSTEM" "$NEW_HOSTNAME" "${GRUB_DISK:-}"
 
 # =============================================================================
 # Cleanup
