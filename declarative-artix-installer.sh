@@ -897,7 +897,7 @@ chmod +x /usr/bin/apk
 # Pacman configuration
 # =============================================================================
 info "Configuring pacman and multilib..."
-
+pacman -S artix-archlinux-support --noconfirm
 sed -i 's/^#Color/Color/' /etc/pacman.conf
 sed -i 's/^#ParallelDownloads/ParallelDownloads/' /etc/pacman.conf
 
@@ -905,7 +905,7 @@ if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
     cat >> /etc/pacman.conf <<EOF
 
 [multilib]
-Include = /etc/pacman.d/mirrorlist
+Include = /etc/pacman.d/mirrorlist-arch
 EOF
 fi
 
