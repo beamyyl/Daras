@@ -128,10 +128,42 @@ while true; do
 done
 echo ""
 
+while true; do
+    ask "Do you want to use an existing configuration, minimal install, or manually edit it before the installer?"
+    ask "  1) Minimal   (empty [desktop]/[drivers], base services only)"
+    ask "  2) Existing  (use your own config)"
+    ask "  3) Template  (open the manifest in an editor before continuing)"
+    read -rp "  Choice [1-3]: " CONFIG_CHOICE
+    case "$CONFIG_CHOICE" in
+        1) CONFIG_MODE="minimal"; break ;;
+        2) CONFIG_MODE="existing"; break ;;
+        3) CONFIG_MODE="template"; break ;;
+        *) warn "Invalid choice. Enter 1, 2, or 3." ;;
+    esac
+done
+echo ""
+
+EDITOR_CHOICE=""
+if [ "$CONFIG_MODE" = "template" ]; then
+    while true; do
+        ask "Which editor would you like to use?"
+        ask "  1) nano"
+        ask "  2) vim"
+        read -rp "  Choice [1/2]: " EDITOR_PICK
+        case "$EDITOR_PICK" in
+            1) EDITOR_CHOICE="nano"; break ;;
+            2) EDITOR_CHOICE="vim"; break ;;
+            *) warn "Invalid choice. Enter 1 or 2." ;;
+        esac
+    done
+    echo ""
+fi
+
 info "Configuration summary:"
 echo "   Boot mode : $BOOT_MODE"
 echo "   Init      : $INIT_SYSTEM"
 echo "   Hostname  : $NEW_HOSTNAME"
+echo "   Config    : $CONFIG_MODE"
 echo ""
 read -rp "  Press ENTER to continue..."
 echo ""
@@ -179,6 +211,8 @@ BOOT_MODE="${BOOT_MODE}"
 INIT_SYSTEM="${INIT_SYSTEM}"
 NEW_HOSTNAME="${NEW_HOSTNAME}"
 GRUB_DISK="${GRUB_DISK}"
+CONFIG_MODE="${CONFIG_MODE}"
+EDITOR_CHOICE="${EDITOR_CHOICE}"
 
 hwclock --systohc
 pacman -Sy --noconfirm
@@ -809,8 +843,27 @@ else
     ENABLED_SERVICES="\${ENABLED_SERVICES} turnstiled"
 fi
 
+BOOTMGR_PKGS="grub"
+if [ "\${BOOT_MODE}" = "uefi" ]; then
+    BOOTMGR_PKGS="\${BOOTMGR_PKGS}, efibootmgr"
+fi
+
 cat > /etc/artix/artix.conf <<EOF
 # Artix's configuration file
+EOF
+
+if [ "\${CONFIG_MODE}" = "existing" ]; then
+    cat >> /etc/artix/artix.conf <<EOF
+
+[kernel]
+pkgs = { linux, linux-firmware, sof-firmware, \${INIT_SYSTEM}, elogind-\${INIT_SYSTEM} }
+
+[bootmgr]
+pkgs = { \${BOOTMGR_PKGS} }
+EOF
+fi
+
+cat >> /etc/artix/artix.conf <<EOF
 
 [desktop]
 metapkgs = { }
@@ -836,6 +889,14 @@ pkgs = { }
 # Do NOT change the init line. If you wanna switch inits, clean reinstall is the safest way to do so.
 init = \${INIT_SYSTEM}
 EOF
+
+if [ "\${CONFIG_MODE}" = "template" ]; then
+    info "Installing nano and vim so you can edit the manifest..."
+    pacman -Sy --noconfirm nano vim
+    info "Opening /etc/artix/artix.conf in \${EDITOR_CHOICE}. Save and quit when you're done."
+    read -rp "  Press ENTER to open the editor..."
+    "\${EDITOR_CHOICE}" /etc/artix/artix.conf
+fi
 
 info "Synchronizing declarative package state..."
 apk sync
