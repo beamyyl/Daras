@@ -130,8 +130,8 @@ echo ""
 
 while true; do
     ask "Do you want to use an existing configuration, minimal install, or manually edit it before the installer?"
-    ask "  1) Minimal   (empty [desktop]/[drivers], base services only)"
-    ask "  2) Existing  (use your own config)"
+    ask "  1) Minimal   (empty [desktop]/[drivers], base services only — this is the default)"
+    ask "  2) Existing  (also declares the kernel, bootloader, etc. that this installer sets up)"
     ask "  3) Template  (open the manifest in an editor before continuing)"
     read -rp "  Choice [1-3]: " CONFIG_CHOICE
     case "$CONFIG_CHOICE" in
@@ -144,6 +144,9 @@ done
 echo ""
 
 EDITOR_CHOICE=""
+KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
+TEMPLATE_FILE="/tmp/artix-template.conf"
+
 if [ "$CONFIG_MODE" = "template" ]; then
     while true; do
         ask "Which editor would you like to use?"
@@ -157,6 +160,71 @@ if [ "$CONFIG_MODE" = "template" ]; then
         esac
     done
     echo ""
+
+    info "Installing $EDITOR_CHOICE so you can edit the manifest..."
+    pacman -Sy --noconfirm nano vim
+
+    BOOTMGR_PKGS="grub"
+    if [ "$BOOT_MODE" = "uefi" ]; then
+        BOOTMGR_PKGS="grub efibootmgr"
+    fi
+
+    SERVICE_PKGS="dbus networkmanager cronie turnstile"
+    ENABLED_SERVICES="dbus elogind NetworkManager cronie"
+    if [ "$INIT_SYSTEM" = "openrc" ]; then
+        ENABLED_SERVICES="$ENABLED_SERVICES turnstile"
+    else
+        ENABLED_SERVICES="$ENABLED_SERVICES turnstiled"
+    fi
+
+    cat > "$TEMPLATE_FILE" <<EOF
+# Artix's configuration file
+
+[kernel]
+pkgs = { $KERNEL_PKGS }
+
+[bootmgr]
+pkgs = { $BOOTMGR_PKGS }
+
+[desktop]
+metapkgs = { }
+pkgs = { }
+
+[packages]
+pkgs = { sudo vim nano }
+
+[services]
+pkgs = { $SERVICE_PKGS }
+enabled = { $ENABLED_SERVICES }
+
+[drivers]
+pkgs = { }
+
+[sudo]
+# wheel = allowed
+# wheel = allowed no_sudo_password
+
+# User example
+# [user:beamy]
+# groups = { wheel audio video input }
+# shell = /bin/bash
+# [user-services]
+# beamy = { }
+
+# Do NOT change the init line. If you wanna switch inits, clean reinstall is the safest way to do so.
+init = $INIT_SYSTEM
+EOF
+
+    info "Opening $TEMPLATE_FILE in $EDITOR_CHOICE. Save and quit when you're done."
+    info "The [kernel] section decides exactly what gets pacstrapped in a moment."
+    read -rp "  Press ENTER to open the editor..."
+    "$EDITOR_CHOICE" "$TEMPLATE_FILE"
+
+    KERNEL_PKGS="$(awk '/^\[kernel\]/{f=1; next} /^\[/{f=0} f' "$TEMPLATE_FILE" | grep -m1 'pkgs' | sed -E 's/.*\{(.*)\}.*/\1/' | xargs)"
+    if [ -z "$KERNEL_PKGS" ]; then
+        warn "No packages found in [kernel] — falling back to: linux linux-firmware sof-firmware base base-devel"
+        KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
+    fi
 fi
 
 info "Configuration summary:"
@@ -164,6 +232,7 @@ echo "   Boot mode : $BOOT_MODE"
 echo "   Init      : $INIT_SYSTEM"
 echo "   Hostname  : $NEW_HOSTNAME"
 echo "   Config    : $CONFIG_MODE"
+echo "   Kernel    : $KERNEL_PKGS"
 echo ""
 read -rp "  Press ENTER to continue..."
 echo ""
@@ -176,8 +245,14 @@ info " BASE INSTALL"
 info "============================================================"
 echo ""
 
-info "Installing the kernel, base, and $INIT_SYSTEM..."
-basestrap /mnt linux linux-firmware sof-firmware base base-devel "${INIT_SYSTEM}" "elogind-${INIT_SYSTEM}"
+info "Installing $KERNEL_PKGS and $INIT_SYSTEM..."
+basestrap /mnt $KERNEL_PKGS "${INIT_SYSTEM}" "elogind-${INIT_SYSTEM}"
+
+if [ "$CONFIG_MODE" = "template" ]; then
+    info "Copying your edited manifest into the target..."
+    mkdir -p /mnt/etc/artix
+    cp "$TEMPLATE_FILE" /mnt/etc/artix/artix.conf
+fi
 
 # =============================================================================
 # fstab
@@ -212,7 +287,6 @@ INIT_SYSTEM="${INIT_SYSTEM}"
 NEW_HOSTNAME="${NEW_HOSTNAME}"
 GRUB_DISK="${GRUB_DISK}"
 CONFIG_MODE="${CONFIG_MODE}"
-EDITOR_CHOICE="${EDITOR_CHOICE}"
 
 hwclock --systohc
 pacman -Sy --noconfirm
@@ -243,14 +317,6 @@ fi
 sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
 echo "LANG=en_US.UTF-8" > /etc/locale.conf
-
-# ---------------------------------------------------------------------------
-# Passwordless sudo for wheel
-# ---------------------------------------------------------------------------
-info "Configuring passwordless sudo for the wheel group..."
-mkdir -p /etc/sudoers.d
-echo '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel
-chmod 440 /etc/sudoers.d/wheel
 
 # ---------------------------------------------------------------------------
 # apk — Artix Declarative Package Sync Tool (embedded, no separate file)
@@ -326,6 +392,7 @@ declare -A USERS=()
 declare -A USER_GROUPS=()
 declare -A USER_SHELLS=()
 declare -A USER_SERVICES=()
+WHEEL_SUDO_MODE=""
 
 trim() {
     local x="\$1"
@@ -379,6 +446,11 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
             USER_SHELLS["\$CURRENT_USER"]="\$(trim "\${BASH_REMATCH[1]}")"
             continue
         fi
+    fi
+
+    if [[ "\$SECTION" == "sudo" && "\$line" =~ ^wheel[[:space:]]*=[[:space:]]*(.+)\$ ]]; then
+        WHEEL_SUDO_MODE="\$(trim "\${BASH_REMATCH[1]}")"
+        continue
     fi
 
     if [[ "\$SECTION" == "user-services" && "\$line" =~ ^([^=]+)=[[:space:]]*\{(.*)\}\$ ]]; then
@@ -820,6 +892,28 @@ for user in "\${USER_REMOVED[@]}"; do
     userdel "\$user"
 done
 
+# Sudo (wheel)
+
+if [[ "\$ACTION" == "sync" ]]; then
+    mkdir -p /etc/sudoers.d
+    if [[ -n "\$WHEEL_SUDO_MODE" ]]; then
+        if [[ "\$WHEEL_SUDO_MODE" == *no_sudo_password* ]]; then
+            echo -e "\${CYAN}[SUDO]\${NC} Granting wheel passwordless sudo"
+            echo '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel
+            chmod 440 /etc/sudoers.d/wheel
+        elif [[ "\$WHEEL_SUDO_MODE" == allowed* ]]; then
+            echo -e "\${CYAN}[SUDO]\${NC} Granting wheel sudo"
+            echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/wheel
+            chmod 440 /etc/sudoers.d/wheel
+        else
+            echo -e "\${YELLOW}[WARN]\${NC} Unknown sudo wheel mode '\$WHEEL_SUDO_MODE' in manifest, skipping."
+        fi
+    elif [[ -f /etc/sudoers.d/wheel ]]; then
+        echo -e "\${CYAN}[SUDO]\${NC} Removing wheel sudo access (not declared in manifest)"
+        rm -f /etc/sudoers.d/wheel
+    fi
+fi
+
 # Save state only after successful sync
 printf '%s\n' "\${!wanted_services[@]}" | sort > "\$SERVICE_STATE"
 printf '%s\n' "\${!desired_user[@]}" | sort > "\$USER_STATE"
@@ -832,45 +926,49 @@ chmod +x /usr/bin/apk
 # ---------------------------------------------------------------------------
 # Declarative manifest
 # ---------------------------------------------------------------------------
-info "Generating /etc/artix/artix.conf..."
 mkdir -p /etc/artix /var/lib/apk
 
-SERVICE_PKGS="dbus networkmanager cronie turnstile"
-ENABLED_SERVICES="dbus elogind NetworkManager cronie"
-if [ "\${INIT_SYSTEM}" = "openrc" ]; then
-    ENABLED_SERVICES="\${ENABLED_SERVICES} turnstile"
+if [ "\${CONFIG_MODE}" = "template" ]; then
+    info "Using the manifest you edited before install."
 else
-    ENABLED_SERVICES="\${ENABLED_SERVICES} turnstiled"
-fi
+    info "Generating /etc/artix/artix.conf..."
 
-BOOTMGR_PKGS="grub"
-if [ "\${BOOT_MODE}" = "uefi" ]; then
-    BOOTMGR_PKGS="\${BOOTMGR_PKGS}, efibootmgr"
-fi
+    SERVICE_PKGS="dbus networkmanager cronie turnstile"
+    ENABLED_SERVICES="dbus elogind NetworkManager cronie"
+    if [ "\${INIT_SYSTEM}" = "openrc" ]; then
+        ENABLED_SERVICES="\${ENABLED_SERVICES} turnstile"
+    else
+        ENABLED_SERVICES="\${ENABLED_SERVICES} turnstiled"
+    fi
 
-cat > /etc/artix/artix.conf <<EOF
+    BOOTMGR_PKGS="grub"
+    if [ "\${BOOT_MODE}" = "uefi" ]; then
+        BOOTMGR_PKGS="\${BOOTMGR_PKGS} efibootmgr"
+    fi
+
+    cat > /etc/artix/artix.conf <<EOF
 # Artix's configuration file
 EOF
 
-if [ "\${CONFIG_MODE}" = "existing" ]; then
-    cat >> /etc/artix/artix.conf <<EOF
+    if [ "\${CONFIG_MODE}" = "existing" ]; then
+        cat >> /etc/artix/artix.conf <<EOF
 
 [kernel]
-pkgs = { linux, linux-firmware, sof-firmware, \${INIT_SYSTEM}, elogind-\${INIT_SYSTEM} }
+pkgs = { linux linux-firmware sof-firmware base base-devel }
 
 [bootmgr]
 pkgs = { \${BOOTMGR_PKGS} }
 EOF
-fi
+    fi
 
-cat >> /etc/artix/artix.conf <<EOF
+    cat >> /etc/artix/artix.conf <<EOF
 
 [desktop]
 metapkgs = { }
 pkgs = { }
 
 [packages]
-pkgs = { sudo, vim, nano }
+pkgs = { sudo vim nano }
 
 [services]
 pkgs = { \${SERVICE_PKGS} }
@@ -879,9 +977,13 @@ enabled = { \${ENABLED_SERVICES} }
 [drivers]
 pkgs = { }
 
+[sudo]
+# wheel = allowed
+# wheel = allowed no_sudo_password
+
 # User example
 # [user:beamy]
-# groups = { wheel, audio, video, input }
+# groups = { wheel audio video input }
 # shell = /bin/bash
 # [user-services]
 # beamy = { }
@@ -889,17 +991,11 @@ pkgs = { }
 # Do NOT change the init line. If you wanna switch inits, clean reinstall is the safest way to do so.
 init = \${INIT_SYSTEM}
 EOF
-
-if [ "\${CONFIG_MODE}" = "template" ]; then
-    info "Installing nano and vim so you can edit the manifest..."
-    pacman -Sy --noconfirm nano vim
-    info "Opening /etc/artix/artix.conf in \${EDITOR_CHOICE}. Save and quit when you're done."
-    read -rp "  Press ENTER to open the editor..."
-    "\${EDITOR_CHOICE}" /etc/artix/artix.conf
 fi
 
 info "Synchronizing declarative package state..."
 apk sync
+
 
 # ---------------------------------------------------------------------------
 # GRUB
@@ -962,7 +1058,7 @@ if [ "\${CREATE_USER}" = "y" ]; then
     cat >> /etc/artix/artix.conf <<EOF
 
 [user:\${NEW_USER}]
-groups = { wheel, audio, video, input }
+groups = { wheel audio video input }
 shell = /bin/bash
 EOF
     info "Added '\${NEW_USER}' to /etc/artix/artix.conf."
