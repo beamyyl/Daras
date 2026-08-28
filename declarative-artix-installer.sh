@@ -319,7 +319,7 @@ locale-gen
 echo "LANG=en_US.UTF-8" > /etc/locale.conf
 
 # ---------------------------------------------------------------------------
-# apk — Artix Declarative Package Sync Tool (embedded, no separate file)
+# apk — Artix Declarative Package Sync Tool
 # ---------------------------------------------------------------------------
 info "Installing apk..."
 cat > /usr/bin/apk <<'APK_EOF'
