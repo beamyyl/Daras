@@ -129,25 +129,30 @@ done
 echo ""
 
 while true; do
-    ask "Do you want to use an existing configuration, minimal install, or manually edit it before the installer?"
-    ask "  1) Minimal   (empty [desktop]/[drivers], base services only — this is the default)"
-    ask "  2) Existing  (also declares the kernel, bootloader, etc. that this installer sets up)"
-    ask "  3) Template  (open the manifest in an editor before continuing)"
-    read -rp "  Choice [1-3]: " CONFIG_CHOICE
+    ask "Do you want to use an existing configuration, or manually edit a template before the installer?"
+    ask "  1) Existing  (uses artix.conf sitting next to this script, unmodified)"
+    ask "  2) Template  (open a starting manifest in an editor before continuing)"
+    read -rp "  Choice [1/2]: " CONFIG_CHOICE
     case "$CONFIG_CHOICE" in
-        1) CONFIG_MODE="minimal"; break ;;
-        2) CONFIG_MODE="existing"; break ;;
-        3) CONFIG_MODE="template"; break ;;
-        *) warn "Invalid choice. Enter 1, 2, or 3." ;;
+        1) CONFIG_MODE="existing"; break ;;
+        2) CONFIG_MODE="template"; break ;;
+        *) warn "Invalid choice. Enter 1 or 2." ;;
     esac
 done
 echo ""
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EDITOR_CHOICE=""
 KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
-TEMPLATE_FILE="/tmp/artix-template.conf"
 
-if [ "$CONFIG_MODE" = "template" ]; then
+if [ "$CONFIG_MODE" = "existing" ]; then
+    MANIFEST_SOURCE="$SCRIPT_DIR/artix.conf"
+    [ -f "$MANIFEST_SOURCE" ] \
+        || die "No artix.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
+    info "Using existing configuration: $MANIFEST_SOURCE"
+else
+    MANIFEST_SOURCE="/tmp/artix-template.conf"
+
     while true; do
         ask "Which editor would you like to use?"
         ask "  1) nano"
@@ -177,7 +182,7 @@ if [ "$CONFIG_MODE" = "template" ]; then
         ENABLED_SERVICES="$ENABLED_SERVICES turnstiled"
     fi
 
-    cat > "$TEMPLATE_FILE" <<EOF
+    cat > "$MANIFEST_SOURCE" <<EOF
 # Artix's configuration file
 
 [kernel]
@@ -192,6 +197,7 @@ pkgs = { }
 
 [packages]
 pkgs = { sudo vim nano }
+# blacklist = { gnome-weather gnome-maps }
 
 [services]
 pkgs = { $SERVICE_PKGS }
@@ -204,6 +210,12 @@ pkgs = { }
 # wheel = allowed
 # wheel = allowed no_sudo_password
 
+[hostname]
+hostname = $NEW_HOSTNAME
+
+[timezone]
+# timezone = Region/Capital
+
 # User example
 # [user:beamy]
 # groups = { wheel audio video input }
@@ -215,16 +227,16 @@ pkgs = { }
 init = $INIT_SYSTEM
 EOF
 
-    info "Opening $TEMPLATE_FILE in $EDITOR_CHOICE. Save and quit when you're done."
+    info "Opening $MANIFEST_SOURCE in $EDITOR_CHOICE. Save and quit when you're done."
     info "The [kernel] section decides exactly what gets pacstrapped in a moment."
     read -rp "  Press ENTER to open the editor..."
-    "$EDITOR_CHOICE" "$TEMPLATE_FILE"
+    "$EDITOR_CHOICE" "$MANIFEST_SOURCE"
+fi
 
-    KERNEL_PKGS="$(awk '/^\[kernel\]/{f=1; next} /^\[/{f=0} f' "$TEMPLATE_FILE" | grep -m1 'pkgs' | sed -E 's/.*\{(.*)\}.*/\1/' | xargs)"
-    if [ -z "$KERNEL_PKGS" ]; then
-        warn "No packages found in [kernel] — falling back to: linux linux-firmware sof-firmware base base-devel"
-        KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
-    fi
+KERNEL_PKGS="$(awk '/^\[kernel\]/{f=1; next} /^\[/{f=0} f' "$MANIFEST_SOURCE" | grep -m1 'pkgs' | sed -E 's/.*\{(.*)\}.*/\1/' | xargs)"
+if [ -z "$KERNEL_PKGS" ]; then
+    warn "No packages found in [kernel] — falling back to: linux linux-firmware sof-firmware base base-devel"
+    KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
 fi
 
 info "Configuration summary:"
@@ -248,11 +260,9 @@ echo ""
 info "Installing $KERNEL_PKGS and $INIT_SYSTEM..."
 basestrap /mnt $KERNEL_PKGS "${INIT_SYSTEM}" "elogind-${INIT_SYSTEM}"
 
-if [ "$CONFIG_MODE" = "template" ]; then
-    info "Copying your edited manifest into the target..."
-    mkdir -p /mnt/etc/artix
-    cp "$TEMPLATE_FILE" /mnt/etc/artix/artix.conf
-fi
+info "Copying the manifest into the target..."
+mkdir -p /mnt/etc/artix
+cp "$MANIFEST_SOURCE" /mnt/etc/artix/artix.conf
 
 # =============================================================================
 # fstab
@@ -319,7 +329,7 @@ locale-gen
 echo "LANG=en_US.UTF-8" > /etc/locale.conf
 
 # ---------------------------------------------------------------------------
-# apk — Artix Declarative Package Sync Tool
+# apk — Artix Declarative Package Sync Tool (embedded, no separate file)
 # ---------------------------------------------------------------------------
 info "Installing apk..."
 cat > /usr/bin/apk <<'APK_EOF'
@@ -338,6 +348,7 @@ PACKAGE_STATE="\$STATE_DIR/packages.state"
 SERVICE_STATE="\$STATE_DIR/services.state"
 USER_STATE="\$STATE_DIR/users.state"
 USER_SERVICE_STATE="\$STATE_DIR/user-services.state"
+KERNEL_STATE="\$STATE_DIR/kernel.state"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
 
@@ -388,11 +399,16 @@ declare -a DECLARED_PKGS=()
 declare -a META_PKGS=()
 declare -a SERVICE_PKGS=()
 declare -a ENABLED_SERVICES=()
+declare -a KERNEL_PKGS_LIST=()
+declare -a BLACKLIST_PKGS=()
+declare -a PACKAGES_SECTION_PKGS=()
 declare -A USERS=()
 declare -A USER_GROUPS=()
 declare -A USER_SHELLS=()
 declare -A USER_SERVICES=()
 WHEEL_SUDO_MODE=""
+DECLARED_HOSTNAME=""
+DECLARED_TIMEZONE=""
 
 trim() {
     local x="\$1"
@@ -453,6 +469,22 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
         continue
     fi
 
+    if [[ "\$SECTION" == "hostname" && "\$line" =~ ^hostname[[:space:]]*=[[:space:]]*(.+)\$ ]]; then
+        DECLARED_HOSTNAME="\$(trim "\${BASH_REMATCH[1]}")"
+        continue
+    fi
+
+    if [[ "\$SECTION" == "timezone" && "\$line" =~ ^timezone[[:space:]]*=[[:space:]]*(.+)\$ ]]; then
+        DECLARED_TIMEZONE="\$(trim "\${BASH_REMATCH[1]}")"
+        continue
+    fi
+
+    if [[ "\$line" =~ ^blacklist[[:space:]]*=[[:space:]]*\{(.*)\}\$ ]]; then
+        [[ "\$SECTION" == "packages" ]] || { echo -e "\${RED}[FAIL]\${NC} blacklist is only valid in [packages]."; exit 1; }
+        while IFS= read -r pkg; do [[ -n "\$pkg" ]] && BLACKLIST_PKGS+=("\$pkg"); done < <(parse_list "\${BASH_REMATCH[1]}")
+        continue
+    fi
+
     if [[ "\$SECTION" == "user-services" && "\$line" =~ ^([^=]+)=[[:space:]]*\{(.*)\}\$ ]]; then
         user="\$(trim "\${BASH_REMATCH[1]}")"
         USER_SERVICES["\$user"]="\${BASH_REMATCH[2]}"
@@ -468,7 +500,13 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
     if [[ "\$line" =~ ^pkgs[[:space:]]*=[[:space:]]*\{(.*)\}\$ ]]; then
         while IFS= read -r pkg; do
             [[ -z "\$pkg" ]] && continue
-            if [[ "\$SECTION" == "services" ]]; then SERVICE_PKGS+=("\$pkg"); else DECLARED_PKGS+=("\$pkg"); fi
+            if [[ "\$SECTION" == "services" ]]; then
+                SERVICE_PKGS+=("\$pkg")
+            else
+                if [[ "\$SECTION" == "kernel" ]]; then KERNEL_PKGS_LIST+=("\$pkg"); fi
+                if [[ "\$SECTION" == "packages" ]]; then PACKAGES_SECTION_PKGS+=("\$pkg"); fi
+                DECLARED_PKGS+=("\$pkg")
+            fi
         done < <(parse_list "\${BASH_REMATCH[1]}")
         continue
     fi
@@ -484,6 +522,14 @@ case "\$INIT" in
     openrc|dinit) ;;
     *) echo -e "\${RED}[FAIL]\${NC} Invalid init '\$INIT'."; exit 1 ;;
 esac
+
+for bpkg in "\${BLACKLIST_PKGS[@]}"; do
+    for ppkg in "\${PACKAGES_SECTION_PKGS[@]}"; do
+        if [[ "\$bpkg" == "\$ppkg" ]]; then
+            echo -e "\${YELLOW}[WARN]\${NC} '\$bpkg' is declared in [packages] pkgs AND blacklist — blacklist wins, it will not be installed/kept."
+        fi
+    done
+done
 
 is_package() {
     pacman -Qq "\$1" &>/dev/null
@@ -613,6 +659,29 @@ for pkg in "\${REMOVED_PACKAGES[@]}"; do
 done
 REMOVED_PACKAGES=("\${DEDUP_REMOVED_PACKAGES[@]}")
 
+if [[ \${#BLACKLIST_PKGS[@]} -gt 0 ]]; then
+    declare -a FILTERED_MISSING_PACKAGES=()
+    for pkg in "\${MISSING_PACKAGES[@]}"; do
+        blacklisted=0
+        for bpkg in "\${BLACKLIST_PKGS[@]}"; do
+            [[ "\$pkg" == "\$bpkg" ]] && { blacklisted=1; break; }
+        done
+        [[ \$blacklisted -eq 0 ]] && FILTERED_MISSING_PACKAGES+=("\$pkg")
+    done
+    MISSING_PACKAGES=("\${FILTERED_MISSING_PACKAGES[@]}")
+
+    for bpkg in "\${BLACKLIST_PKGS[@]}"; do
+        [[ -n "\$bpkg" ]] || continue
+        if is_package "\$bpkg"; then
+            already=0
+            for rpkg in "\${REMOVED_PACKAGES[@]}"; do [[ "\$rpkg" == "\$bpkg" ]] && { already=1; break; }; done
+            [[ \$already -eq 0 ]] && REMOVED_PACKAGES+=("\$bpkg")
+        fi
+    done
+
+    echo -e "\${YELLOW}[BLACKLIST]\${NC} Forcefully excluded: \${BLACKLIST_PKGS[*]}"
+fi
+
 if [[ \${#MISSING_TARGETS[@]} -gt 0 ]]; then
     echo -e "\${YELLOW}[ADD]\${NC} \${#MISSING_TARGETS[@]} declared target(s) need installation:"
     printf '  + %s\n' "\${MISSING_TARGETS[@]}"
@@ -651,6 +720,17 @@ if [[ "\$ACTION" == "sync" ]]; then
         fi
     done
     sort -o "\$PACKAGE_STATE" "\$PACKAGE_STATE"
+
+    CURRENT_KERNEL_SORTED="\$(printf '%s\n' "\${KERNEL_PKGS_LIST[@]}" | sort)"
+    PREVIOUS_KERNEL_SORTED=""
+    [[ -f "\$KERNEL_STATE" ]] && PREVIOUS_KERNEL_SORTED="\$(sort "\$KERNEL_STATE")"
+    if [[ "\$CURRENT_KERNEL_SORTED" != "\$PREVIOUS_KERNEL_SORTED" ]]; then
+        if command -v grub-mkconfig &>/dev/null; then
+            echo -e "\${CYAN}[GRUB]\${NC} [kernel] changed — regenerating grub.cfg"
+            grub-mkconfig -o /boot/grub/grub.cfg
+        fi
+    fi
+    printf '%s\n' "\${KERNEL_PKGS_LIST[@]}" | sort > "\$KERNEL_STATE"
 fi
 
 declare -A desired_user=()
@@ -724,6 +804,8 @@ for user in "\${USER_ADDED[@]}"; do
     fi
     echo -e "\${CYAN}[USER]\${NC} Creating \$user"
     useradd "\${args[@]}" "\$user"
+    home="\$(getent passwd "\$user" | cut -d: -f6)"
+    [[ -n "\$home" && -d "\$home" ]] && chown -R "\$user:\$user" "\$home"
 done
 
 for user in "\${USER_CHANGED[@]}"; do
@@ -811,7 +893,7 @@ user_service_enable() {
             else
                 echo -e "\${YELLOW}[WARN]\${NC} OpenRC user service '\$service' not found for \$user."
             fi
-            chown -R "\$user:\$user" "\$home/.config/rc"
+            chown -R "\$user:\$user" "\$home/.config"
             ;;
         dinit)
             local user_dinit_dir="\$home/.config/dinit.d"
@@ -830,7 +912,7 @@ user_service_enable() {
             fi
 
             ln -sfn "\$src" "\$user_dinit_dir/boot.d/\$service"
-            chown -R "\$user:\$user" "\$home/.config/dinit.d"
+            chown -R "\$user:\$user" "\$home/.config"
             ;;
     esac
 }
@@ -914,6 +996,33 @@ if [[ "\$ACTION" == "sync" ]]; then
     fi
 fi
 
+# Hostname
+
+if [[ "\$ACTION" == "sync" && -n "\$DECLARED_HOSTNAME" ]]; then
+    CURRENT_HOSTNAME="\$(cat /etc/hostname 2>/dev/null || true)"
+    if [[ "\$CURRENT_HOSTNAME" != "\$DECLARED_HOSTNAME" ]]; then
+        echo -e "\${CYAN}[HOSTNAME]\${NC} Setting hostname to \$DECLARED_HOSTNAME"
+        echo "\$DECLARED_HOSTNAME" > /etc/hostname
+        if [[ -f /etc/hosts ]] && grep -q '^127\.0\.1\.1' /etc/hosts; then
+            sed -i "s/^127\.0\.1\.1.*/127.0.1.1   \${DECLARED_HOSTNAME}.localdomain \${DECLARED_HOSTNAME}/" /etc/hosts
+        else
+            echo "127.0.1.1   \${DECLARED_HOSTNAME}.localdomain \${DECLARED_HOSTNAME}" >> /etc/hosts
+        fi
+    fi
+fi
+
+# Timezone
+
+if [[ "\$ACTION" == "sync" && -n "\$DECLARED_TIMEZONE" ]]; then
+    ZONEINFO_PATH="/usr/share/zoneinfo/\$DECLARED_TIMEZONE"
+    if [[ -e "\$ZONEINFO_PATH" ]]; then
+        echo -e "\${CYAN}[TIMEZONE]\${NC} Setting timezone to \$DECLARED_TIMEZONE"
+        ln -sf "\$ZONEINFO_PATH" /etc/localtime
+    else
+        echo -e "\${YELLOW}[WARN]\${NC} '\$DECLARED_TIMEZONE' not found under /usr/share/zoneinfo, skipping."
+    fi
+fi
+
 # Save state only after successful sync
 printf '%s\n' "\${!wanted_services[@]}" | sort > "\$SERVICE_STATE"
 printf '%s\n' "\${!desired_user[@]}" | sort > "\$USER_STATE"
@@ -927,71 +1036,7 @@ chmod +x /usr/bin/apk
 # Declarative manifest
 # ---------------------------------------------------------------------------
 mkdir -p /etc/artix /var/lib/apk
-
-if [ "\${CONFIG_MODE}" = "template" ]; then
-    info "Using the manifest you edited before install."
-else
-    info "Generating /etc/artix/artix.conf..."
-
-    SERVICE_PKGS="dbus networkmanager cronie turnstile"
-    ENABLED_SERVICES="dbus elogind NetworkManager cronie"
-    if [ "\${INIT_SYSTEM}" = "openrc" ]; then
-        ENABLED_SERVICES="\${ENABLED_SERVICES} turnstile"
-    else
-        ENABLED_SERVICES="\${ENABLED_SERVICES} turnstiled"
-    fi
-
-    BOOTMGR_PKGS="grub"
-    if [ "\${BOOT_MODE}" = "uefi" ]; then
-        BOOTMGR_PKGS="\${BOOTMGR_PKGS} efibootmgr"
-    fi
-
-    cat > /etc/artix/artix.conf <<EOF
-# Artix's configuration file
-EOF
-
-    if [ "\${CONFIG_MODE}" = "existing" ]; then
-        cat >> /etc/artix/artix.conf <<EOF
-
-[kernel]
-pkgs = { linux linux-firmware sof-firmware base base-devel }
-
-[bootmgr]
-pkgs = { \${BOOTMGR_PKGS} }
-EOF
-    fi
-
-    cat >> /etc/artix/artix.conf <<EOF
-
-[desktop]
-metapkgs = { }
-pkgs = { }
-
-[packages]
-pkgs = { sudo vim nano }
-
-[services]
-pkgs = { \${SERVICE_PKGS} }
-enabled = { \${ENABLED_SERVICES} }
-
-[drivers]
-pkgs = { }
-
-[sudo]
-# wheel = allowed
-# wheel = allowed no_sudo_password
-
-# User example
-# [user:beamy]
-# groups = { wheel audio video input }
-# shell = /bin/bash
-# [user-services]
-# beamy = { }
-
-# Do NOT change the init line. If you wanna switch inits, clean reinstall is the safest way to do so.
-init = \${INIT_SYSTEM}
-EOF
-fi
+info "Using the manifest at /etc/artix/artix.conf."
 
 info "Synchronizing declarative package state..."
 apk sync
@@ -1023,50 +1068,8 @@ while ! passwd; do
     warn "Password change failed or passwords did not match. Please try again."
 done
 
-# ---------------------------------------------------------------------------
-# Optional new user
-# ---------------------------------------------------------------------------
-echo ""
-while true; do
-    echo -e "\${CYAN}[INPUT]\${NC} Would you like to create a new user? (y/n)"
-    read -rp "  Choice: " CREATE_USER
-    case "\${CREATE_USER}" in
-        [Yy]) CREATE_USER="y"; break ;;
-        [Nn]) CREATE_USER="n"; break ;;
-        *) warn "Please enter y or n." ;;
-    esac
-done
-
-if [ "\${CREATE_USER}" = "y" ]; then
-    while true; do
-        echo -e "\${CYAN}[INPUT]\${NC} Enter the new username:"
-        read -rp "  Username: " NEW_USER
-        if [ -n "\${NEW_USER}" ]; then
-            break
-        fi
-        warn "Username cannot be empty. Please try again."
-    done
-
-    useradd -m -G wheel,audio,video,input -s /bin/bash "\${NEW_USER}"
-    info "User '\${NEW_USER}' created and added to: wheel, audio, video, input"
-    info "Set a password for '\${NEW_USER}':"
-    while ! passwd "\${NEW_USER}"; do
-        warn "Password change failed or passwords did not match. Please try again."
-    done
-    info "User setup complete."
-
-    cat >> /etc/artix/artix.conf <<EOF
-
-[user:\${NEW_USER}]
-groups = { wheel audio video input }
-shell = /bin/bash
-EOF
-    info "Added '\${NEW_USER}' to /etc/artix/artix.conf."
-    info "apk now owns the declarative state of this user."
-    apk sync
-else
-    info "Skipping user creation."
-fi
+info "Any [user:...] accounts declared in your manifest were already created by apk sync."
+info "Note: new users get no password by default — set one from root once you're booted in, same as NixOS does it."
 
 # ---------------------------------------------------------------------------
 # Done
