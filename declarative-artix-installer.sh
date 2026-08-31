@@ -190,6 +190,9 @@ pkgs = { }
 pkgs = { sudo neovim }
 # blacklist = { }
 
+[fonts]
+pkgs = { ttf-iosevka-nerd ttf-adwaitamono-nerd }
+
 [services]
 # pkgs = { $SERVICE_PKGS pipewire wireplumber pipewire-pulse }
 pkgs = { $SERVICE_PKGS }
