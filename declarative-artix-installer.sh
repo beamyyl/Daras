@@ -206,6 +206,8 @@ enabled = { $ENABLED_SERVICES }
 
 [drivers]
 pkgs = { }
+# Or all opensource drivers:
+# pkgs = { vulkan-intel xf86-video-intel libva-intel-driver lib32-libva-intel-driver lib32-vulkan-intel xf86-video-amdgpu vulkan-radeon amd-ucode lib32-vulkan-radeon }
 
 [sudo]
 # wheel = allowed
@@ -726,7 +728,7 @@ if [[ "\$ACTION" == "sync" ]]; then
     PREVIOUS_KERNEL_SORTED=""
     [[ -f "\$KERNEL_STATE" ]] && PREVIOUS_KERNEL_SORTED="\$(sort "\$KERNEL_STATE")"
     if [[ "\$CURRENT_KERNEL_SORTED" != "\$PREVIOUS_KERNEL_SORTED" ]]; then
-        if command -v grub-mkconfig &>/dev/null; then
+        if command -v grub-mkconfig &>/dev/null && [[ -d /boot/grub ]]; then
             echo -e "\${CYAN}[GRUB]\${NC} [kernel] changed — regenerating grub.cfg"
             grub-mkconfig -o /boot/grub/grub.cfg
         fi
