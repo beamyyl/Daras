@@ -222,7 +222,7 @@ hostname = $NEW_HOSTNAME
 # groups = { wheel audio video input }
 # shell = /bin/bash
 # [user-services]
-# beamy = { }
+# beamy = { pipewire wireplumber pipewire-pulse }
 
 # Do NOT change the init line. If you wanna switch inits, clean reinstall is the safest way to do so.
 init = $INIT_SYSTEM
