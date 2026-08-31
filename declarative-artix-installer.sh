@@ -139,6 +139,7 @@ if [ "$CONFIG_MODE" = "existing" ]; then
     MANIFEST_SOURCE="$SCRIPT_DIR/artix.conf"
     [ -f "$MANIFEST_SOURCE" ] \
         || die "No artix.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
+    sed -i -E "s/^[[:space:]]*init[[:space:]]*=.*/init = $INIT_SYSTEM/" "$MANIFEST_SOURCE"
     info "Using existing configuration: $MANIFEST_SOURCE"
 else
     MANIFEST_SOURCE="/tmp/artix-template.conf"
