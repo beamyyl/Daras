@@ -200,6 +200,7 @@ pkgs = { sudo neovim }
 # blacklist = { }
 
 [services]
+# pkgs = { $SERVICE_PKGS pipewire wireplumber pipewire-pulse }
 pkgs = { $SERVICE_PKGS }
 enabled = { $ENABLED_SERVICES }
 
