@@ -1039,6 +1039,10 @@ info "Using the manifest at /etc/artix/artix.conf."
 info "Synchronizing declarative package state..."
 apk sync
 
+# ---------------------------------------------------------------------------
+# Tiny os-release change
+# ---------------------------------------------------------------------------
+sed -i 's/PRETTY_NAME="Artix Linux"/PRETTY_NAME="Artix Linux (declarative)"/' /etc/os-release
 
 # ---------------------------------------------------------------------------
 # GRUB
