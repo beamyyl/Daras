@@ -310,7 +310,7 @@ cat > /etc/hosts <<EOF
 EOF
 
 # ---------------------------------------------------------------------------
-# Multilib (always enabled)
+# Multilib
 # ---------------------------------------------------------------------------
 info "Enabling multilib support..."
 pacman -S --noconfirm artix-archlinux-support
