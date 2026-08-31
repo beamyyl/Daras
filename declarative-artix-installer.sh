@@ -196,8 +196,8 @@ metapkgs = { }
 pkgs = { }
 
 [packages]
-pkgs = { sudo vim nano }
-# blacklist = { gnome-weather gnome-maps }
+pkgs = { sudo neovim }
+# blacklist = { }
 
 [services]
 pkgs = { $SERVICE_PKGS }
