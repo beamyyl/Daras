@@ -119,16 +119,6 @@ info "============================================================"
 echo ""
 
 while true; do
-    ask "Enter a hostname for your new system."
-    read -rp "  Hostname: " NEW_HOSTNAME
-    if [ -n "$NEW_HOSTNAME" ]; then
-        break
-    fi
-    warn "Hostname cannot be empty. Please try again."
-done
-echo ""
-
-while true; do
     ask "Do you want to use an existing configuration, or manually edit a template before the installer?"
     ask "  1) Existing  (uses artix.conf sitting next to this script, unmodified)"
     ask "  2) Template  (open a starting manifest in an editor before continuing)"
@@ -214,7 +204,7 @@ pkgs = { }
 # wheel = allowed no_sudo_password
 
 [hostname]
-hostname = $NEW_HOSTNAME
+hostname = artix
 
 [timezone]
 # timezone = Region/Capital
@@ -240,6 +230,11 @@ KERNEL_PKGS="$(awk '/^\[kernel\]/{f=1; next} /^\[/{f=0} f' "$MANIFEST_SOURCE" | 
 if [ -z "$KERNEL_PKGS" ]; then
     warn "No packages found in [kernel] — falling back to: linux linux-firmware sof-firmware base base-devel"
     KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
+fi
+
+NEW_HOSTNAME="$(awk '/^\[hostname\]/{f=1; next} /^\[/{f=0} f && /^[[:space:]]*hostname[[:space:]]*=/ {sub(/^[^=]*=[[:space:]]*/, ""); print; exit}' "$MANIFEST_SOURCE")"
+if [ -z "$NEW_HOSTNAME" ]; then
+    NEW_HOSTNAME="artix"
 fi
 
 info "Configuration summary:"
