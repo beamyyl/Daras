@@ -197,7 +197,7 @@ enabled = { $ENABLED_SERVICES }
 [drivers]
 pkgs = { }
 # Or all opensource drivers:
-# pkgs = { vulkan-intel xf86-video-intel libva-intel-driver lib32-libva-intel-driver lib32-vulkan-intel xf86-video-amdgpu vulkan-radeon amd-ucode lib32-vulkan-radeon }
+# pkgs = { vulkan-intel xf86-video-intel libva-intel-driver intel-media-driver lib32-libva-intel-driver lib32-vulkan-intel xf86-video-amdgpu vulkan-radeon amd-ucode lib32-vulkan-radeon lib32-mesa vulkan-nouveau lib32-vulkan-nouveau xf86-video-nouveau mesa intel-ucode  }
 
 [sudo]
 # wheel = allowed
