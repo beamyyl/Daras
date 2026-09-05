@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
-# Artix Install Script — made by beamyyl
-# Supports: UEFI or BIOS + OpenRC or dinit
+# YADAIS (Yet Another Declarative Artix Install Script)
+# Supports: UEFI / BIOS + OpenRC / dinit
 # =============================================================================
 
 set -e
@@ -12,22 +12,16 @@ warn()  { echo -e "${YELLOW}[WARN]${NC}  $*"; }
 die()   { echo -e "${RED}[FAIL]${NC}  $*"; exit 1; }
 ask()   { echo -e "${CYAN}[INPUT]${NC} $*"; }
 
-# =============================================================================
-# Sanity checks
-# =============================================================================
 for cmd in basestrap fstabgen artix-chroot; do
     command -v "$cmd" &>/dev/null \
         || die "'$cmd' not found. Are you booted from the Artix live ISO?"
 done
 
-# =============================================================================
-# Reminders
-# =============================================================================
 clear
 echo ""
-echo -e "${CYAN}╔══════════════════════════════════════════════════════════╗${NC}"
-echo -e "${CYAN}║            ARTIX INSTALLER                               ║${NC}"
-echo -e "${CYAN}╚══════════════════════════════════════════════════════════╝${NC}"
+echo -e "${CYAN}============================================================${NC}"
+echo -e "${CYAN}=                    ARTIX INSTALLER                       =${NC}"
+echo -e "${CYAN}============================================================${NC}"
 echo ""
 info "This script will install Artix to /mnt."
 info "Your partitions must be formatted and mounted BEFORE continuing."
@@ -54,9 +48,6 @@ mountpoint -q /mnt || die "/mnt is not mounted."
 info "Root mount point verified."
 echo ""
 
-# =============================================================================
-# Boot mode, init system selection
-# =============================================================================
 info "============================================================"
 info " BOOT MODE, INIT SYSTEM"
 info "============================================================"
@@ -110,9 +101,6 @@ echo ""
 info "Selected: boot=$BOOT_MODE  init=$INIT_SYSTEM"
 echo ""
 
-# =============================================================================
-# System configuration
-# =============================================================================
 info "============================================================"
 info " SYSTEM CONFIGURATION"
 info "============================================================"
@@ -251,9 +239,6 @@ echo ""
 read -rp "  Press ENTER to continue..."
 echo ""
 
-# =============================================================================
-# Base install
-# =============================================================================
 info "============================================================"
 info " BASE INSTALL"
 info "============================================================"
@@ -266,9 +251,6 @@ info "Copying the manifest into the target..."
 mkdir -p /mnt/etc/artix
 cp "$MANIFEST_SOURCE" /mnt/etc/artix/artix.conf
 
-# =============================================================================
-# fstab
-# =============================================================================
 info "============================================================"
 info " FSTAB"
 info "============================================================"
@@ -279,9 +261,6 @@ info "fstab contents:"
 cat /mnt/etc/fstab
 echo ""
 
-# =============================================================================
-# In-chroot script
-# =============================================================================
 info "============================================================"
 info " WRITING IN-CHROOT SCRIPT"
 info "============================================================"
@@ -310,9 +289,6 @@ cat > /etc/hosts <<EOF
 127.0.1.1   \${NEW_HOSTNAME}.localdomain \${NEW_HOSTNAME}
 EOF
 
-# ---------------------------------------------------------------------------
-# Multilib
-# ---------------------------------------------------------------------------
 info "Enabling multilib support..."
 pacman -S --noconfirm artix-archlinux-support
 pacman-key --populate archlinux
@@ -330,14 +306,11 @@ sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
 echo "LANG=en_US.UTF-8" > /etc/locale.conf
 
-# ---------------------------------------------------------------------------
-# apk — Artix Declarative Package Sync Tool (embedded, no separate file)
-# ---------------------------------------------------------------------------
 info "Installing apk..."
 cat > /usr/bin/apk <<'APK_EOF'
 #!/bin/bash
 # =============================================================================
-# apk — Artix Declarative Package Sync Tool
+# apk - Artix Declarative Package Sync Tool
 # usage: apk [sync | check] [--path /path/to/manifest]
 # =============================================================================
 
@@ -777,7 +750,6 @@ for user in "\${PREVIOUS_USERS[@]}"; do
     fi
 done
 
-# Validate user-service references before changing anything.
 for user in "\${!USER_SERVICES[@]}"; do
     if [[ -z "\${desired_user[\$user]+x}" ]]; then
         echo -e "\${RED}[FAIL]\${NC} User-services section references undeclared user '\$user'."
@@ -794,7 +766,6 @@ if [[ "\$ACTION" == "check" ]]; then
     exit 0
 fi
 
-# Users are declarative too. APK never deletes a home directory when a user is removed from the manifest; userdel is intentionally used without -r.
 for user in "\${USER_ADDED[@]}"; do
     shell="\${desired_shell[\$user]}"
     groups="\${desired_groups[\$user]}"
@@ -822,8 +793,6 @@ for user in "\${USER_CHANGED[@]}"; do
         usermod -G '' "\$user"
     fi
 done
-
-# System services
 
 service_enable() {
     local service="\$1"
@@ -878,8 +847,6 @@ for service in "\${!old_services[@]}"; do
         service_disable "\$service"
     fi
 done
-
-# User services
 
 user_service_enable() {
     local user="\$1" service="\$2"
@@ -976,8 +943,6 @@ for user in "\${USER_REMOVED[@]}"; do
     userdel "\$user"
 done
 
-# Sudo (wheel)
-
 if [[ "\$ACTION" == "sync" ]]; then
     mkdir -p /etc/sudoers.d
     if [[ -n "\$WHEEL_SUDO_MODE" ]]; then
@@ -1013,8 +978,6 @@ if [[ "\$ACTION" == "sync" && -n "\$DECLARED_HOSTNAME" ]]; then
     fi
 fi
 
-# Timezone
-
 if [[ "\$ACTION" == "sync" && -n "\$DECLARED_TIMEZONE" ]]; then
     ZONEINFO_PATH="/usr/share/zoneinfo/\$DECLARED_TIMEZONE"
     if [[ -e "\$ZONEINFO_PATH" ]]; then
@@ -1025,7 +988,6 @@ if [[ "\$ACTION" == "sync" && -n "\$DECLARED_TIMEZONE" ]]; then
     fi
 fi
 
-# Save state only after successful sync
 printf '%s\n' "\${!wanted_services[@]}" | sort > "\$SERVICE_STATE"
 printf '%s\n' "\${!desired_user[@]}" | sort > "\$USER_STATE"
 printf '%s\n' "\${!reconciled_user_services[@]}" | sort > "\$USER_SERVICE_STATE"
@@ -1034,23 +996,12 @@ echo -e "\${GREEN}[OK]\${NC} APK reconciliation complete."
 APK_EOF
 chmod +x /usr/bin/apk
 
-# ---------------------------------------------------------------------------
-# Declarative manifest
-# ---------------------------------------------------------------------------
 mkdir -p /etc/artix /var/lib/apk
 info "Using the manifest at /etc/artix/artix.conf."
 
 info "Synchronizing declarative package state..."
 apk sync
-
-# ---------------------------------------------------------------------------
-# Tiny os-release change
-# ---------------------------------------------------------------------------
 sed -i 's/PRETTY_NAME="Artix Linux"/PRETTY_NAME="Artix Linux (declarative)"/' /etc/os-release
-
-# ---------------------------------------------------------------------------
-# GRUB
-# ---------------------------------------------------------------------------
 info "Installing GRUB..."
 
 if [ "\${BOOT_MODE}" = "uefi" ]; then
@@ -1063,9 +1014,6 @@ fi
 
 grub-mkconfig -o /boot/grub/grub.cfg
 
-# ---------------------------------------------------------------------------
-# Root password
-# ---------------------------------------------------------------------------
 echo ""
 info "============================================================"
 info " Set the ROOT password:"
@@ -1074,12 +1022,6 @@ while ! passwd; do
     warn "Password change failed or passwords did not match. Please try again."
 done
 
-info "Any [user:...] accounts declared in your manifest were already created by apk sync."
-info "Note: new users get no password by default — set one from root once you're booted in, same as NixOS does it."
-
-# ---------------------------------------------------------------------------
-# Done
-# ---------------------------------------------------------------------------
 echo ""
 info "============================================================"
 info " Installation complete!"
@@ -1096,9 +1038,6 @@ chmod +x /mnt/root/chroot-install.sh
 info "In-chroot script written."
 echo ""
 
-# =============================================================================
-# Chroot
-# =============================================================================
 info "============================================================"
 info " ENTERING CHROOT"
 info "============================================================"
@@ -1106,9 +1045,6 @@ echo ""
 
 artix-chroot /mnt /bin/bash /root/chroot-install.sh
 
-# =============================================================================
-# Cleanup
-# =============================================================================
 info "============================================================"
 info " CLEANUP"
 info "============================================================"
