@@ -213,7 +213,6 @@ init = $INIT_SYSTEM
 EOF
 
     info "Opening $MANIFEST_SOURCE in $EDITOR_CHOICE. Save and quit when you're done."
-    info "The [kernel] section decides exactly what gets pacstrapped in a moment."
     read -rp "  Press ENTER to open the editor..."
     "$EDITOR_CHOICE" "$MANIFEST_SOURCE"
 fi
