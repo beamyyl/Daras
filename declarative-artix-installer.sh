@@ -323,6 +323,7 @@ SERVICE_STATE="\$STATE_DIR/services.state"
 USER_STATE="\$STATE_DIR/users.state"
 USER_SERVICE_STATE="\$STATE_DIR/user-services.state"
 KERNEL_STATE="\$STATE_DIR/kernel.state"
+BLACKLIST_STATE="\$STATE_DIR/blacklist.state"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
 
@@ -491,22 +492,37 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
         done < <(parse_list "\${BASH_REMATCH[1]}")
     fi
 done < "\$MANIFEST"
-
+CURRENT_BLACKLIST_SORTED="\$(printf '%s\n' "\${BLACKLIST_PKGS[@]}" | sort)"
+PREVIOUS_BLACKLIST_SORTED=""
+if [[ -f "\$BLACKLIST_STATE" ]]; then
+    PREVIOUS_BLACKLIST_SORTED="\$(sort "\$BLACKLIST_STATE")"
+fi
+BLACKLIST_CHANGED=0
+if [[ "\$CURRENT_BLACKLIST_SORTED" != "\$PREVIOUS_BLACKLIST_SORTED" ]]; then
+    BLACKLIST_CHANGED=1
+fi
 case "\$INIT" in
     openrc|dinit) ;;
     *) echo -e "\${RED}[FAIL]\${NC} Invalid init '\$INIT'."; exit 1 ;;
 esac
-
-for bpkg in "\${BLACKLIST_PKGS[@]}"; do
-    for ppkg in "\${PACKAGES_SECTION_PKGS[@]}"; do
-        if [[ "\$bpkg" == "\$ppkg" ]]; then
-            echo -e "\${YELLOW}[WARN]\${NC} '\$bpkg' is declared in [packages] pkgs AND blacklist — blacklist wins, it will not be installed/kept."
-        fi
+if [[ "\$BLACKLIST_CHANGED" -eq 1 ]]; then
+    for bpkg in "\${BLACKLIST_PKGS[@]}"; do
+        for ppkg in "\${PACKAGES_SECTION_PKGS[@]}"; do
+            if [[ "\$bpkg" == "\$ppkg" ]]; then
+                echo -e "\${YELLOW}[WARN]\${NC} '\$bpkg' is declared in [packages] pkgs AND blacklist — blacklist wins, it will not be installed/kept."
+            fi
+        done
     done
-done
-
+fi
 is_package() {
     pacman -Qq "\$1" &>/dev/null
+}
+is_blacklisted() {
+    local pkg="\$1"
+    for bpkg in "\${BLACKLIST_PKGS[@]}"; do
+        [[ "\$pkg" == "\$bpkg" ]] && return 0
+    done
+    return 1
 }
 is_group() {
     pacman -Sg "\$1" &>/dev/null
@@ -568,6 +584,9 @@ for target in "\${!desired_target_kind[@]}"; do
         missing=0
         while IFS= read -r member; do
             [[ -n "\$member" ]] || continue
+            if is_blacklisted "\$member"; then
+                continue
+            fi
             if ! is_package "\$member"; then
                 missing=1
                 missing_pkg["\$member"]=1
@@ -653,7 +672,9 @@ if [[ \${#BLACKLIST_PKGS[@]} -gt 0 ]]; then
         fi
     done
 
-    echo -e "\${YELLOW}[BLACKLIST]\${NC} Forcefully excluded: \${BLACKLIST_PKGS[*]}"
+    if [[ "\$BLACKLIST_CHANGED" -eq 1 ]]; then
+        echo -e "\${YELLOW}[BLACKLIST]\${NC} Forcefully excluded: \${BLACKLIST_PKGS[*]}"
+    fi
 fi
 
 if [[ \${#MISSING_TARGETS[@]} -gt 0 ]]; then
@@ -990,6 +1011,7 @@ fi
 printf '%s\n' "\${!wanted_services[@]}" | sort > "\$SERVICE_STATE"
 printf '%s\n' "\${!desired_user[@]}" | sort > "\$USER_STATE"
 printf '%s\n' "\${!reconciled_user_services[@]}" | sort > "\$USER_SERVICE_STATE"
+printf '%s\n' "\${BLACKLIST_PKGS[@]}" | sort > "\$BLACKLIST_STATE"
 
 echo -e "\${GREEN}[OK]\${NC} APK reconciliation complete."
 APK_EOF
