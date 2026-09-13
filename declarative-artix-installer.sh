@@ -146,7 +146,7 @@ else
     echo ""
 
     info "Installing $EDITOR_CHOICE so you can edit the manifest..."
-    pacman -Sy --noconfirm nano vim
+    pacman -Sy --noconfirm nano vim glibc
 
     BOOTMGR_PKGS="grub"
     if [ "$BOOT_MODE" = "uefi" ]; then
