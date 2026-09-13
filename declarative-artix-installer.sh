@@ -966,16 +966,32 @@ done
 if [[ "\$ACTION" == "sync" ]]; then
     mkdir -p /etc/sudoers.d
     if [[ -n "\$WHEEL_SUDO_MODE" ]]; then
+        expected_sudoers=""
         if [[ "\$WHEEL_SUDO_MODE" == *no_sudo_password* ]]; then
-            echo -e "\${CYAN}[SUDO]\${NC} Granting wheel passwordless sudo"
-            echo '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel
-            chmod 440 /etc/sudoers.d/wheel
+            expected_sudoers='%wheel ALL=(ALL:ALL) NOPASSWD: ALL'
         elif [[ "\$WHEEL_SUDO_MODE" == allowed* ]]; then
-            echo -e "\${CYAN}[SUDO]\${NC} Granting wheel sudo"
-            echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/wheel
-            chmod 440 /etc/sudoers.d/wheel
+            expected_sudoers='%wheel ALL=(ALL:ALL) ALL'
         else
             echo -e "\${YELLOW}[WARN]\${NC} Unknown sudo wheel mode '\$WHEEL_SUDO_MODE' in manifest, skipping."
+        fi
+        if [[ -n "\$expected_sudoers" ]]; then
+            sudoers_changed=0
+            if [[ ! -f /etc/sudoers.d/wheel ]]; then
+                sudoers_changed=1
+            elif ! printf '%s\n' "\$expected_sudoers" | cmp -s - /etc/sudoers.d/wheel; then
+                sudoers_changed=1
+            elif [[ "\$(stat -c '%a' /etc/sudoers.d/wheel)" != "440" ]]; then
+                sudoers_changed=1
+            fi
+            if [[ "\$sudoers_changed" -eq 1 ]]; then
+                if [[ "\$WHEEL_SUDO_MODE" == *no_sudo_password* ]]; then
+                    echo -e "\${CYAN}[SUDO]\${NC} Granting wheel passwordless sudo"
+                else
+                    echo -e "\${CYAN}[SUDO]\${NC} Granting wheel sudo"
+                fi
+                printf '%s\n' "\$expected_sudoers" > /etc/sudoers.d/wheel
+                chmod 440 /etc/sudoers.d/wheel
+            fi
         fi
     elif [[ -f /etc/sudoers.d/wheel ]]; then
         echo -e "\${CYAN}[SUDO]\${NC} Removing wheel sudo access (not declared in manifest)"
@@ -1001,8 +1017,12 @@ fi
 if [[ "\$ACTION" == "sync" && -n "\$DECLARED_TIMEZONE" ]]; then
     ZONEINFO_PATH="/usr/share/zoneinfo/\$DECLARED_TIMEZONE"
     if [[ -e "\$ZONEINFO_PATH" ]]; then
-        echo -e "\${CYAN}[TIMEZONE]\${NC} Setting timezone to \$DECLARED_TIMEZONE"
-        ln -sf "\$ZONEINFO_PATH" /etc/localtime
+        CURRENT_TIMEZONE="\$(readlink -f /etc/localtime 2>/dev/null || true)"
+        EXPECTED_TIMEZONE="\$(readlink -f "\$ZONEINFO_PATH")"
+        if [[ "\$CURRENT_TIMEZONE" != "\$EXPECTED_TIMEZONE" ]]; then
+            echo -e "\${CYAN}[TIMEZONE]\${NC} Setting timezone to \$DECLARED_TIMEZONE"
+            ln -sf "\$ZONEINFO_PATH" /etc/localtime
+        fi
     else
         echo -e "\${YELLOW}[WARN]\${NC} '\$DECLARED_TIMEZONE' not found under /usr/share/zoneinfo, skipping."
     fi
