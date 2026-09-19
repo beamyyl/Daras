@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# YADAIS (Yet Another Declarative Artix Install Script)
+# BDAIS (Beamy's Declarative Artix Install Script)
 # Supports: UEFI / BIOS + OpenRC / dinit
 # =============================================================================
 
