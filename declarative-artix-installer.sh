@@ -54,7 +54,7 @@ info "============================================================"
 echo ""
 
 while true; do
-    ask "Boot mode — UEFI or BIOS?"
+    ask "Boot mode - UEFI or BIOS?"
     ask "  1) UEFI  (modern systems, GPT disk)"
     ask "  2) BIOS  (legacy / older systems, MBR or GPT disk)"
     read -rp "  Choice [1/2]: " BOOT_CHOICE
@@ -219,7 +219,7 @@ fi
 
 KERNEL_PKGS="$(awk '/^\[kernel\]/{f=1; next} /^\[/{f=0} f' "$MANIFEST_SOURCE" | grep -m1 'pkgs' | sed -E 's/.*\{(.*)\}.*/\1/' | xargs)"
 if [ -z "$KERNEL_PKGS" ]; then
-    warn "No packages found in [kernel] — falling back to: linux linux-firmware sof-firmware base base-devel"
+    warn "No packages found in [kernel]. Using linux linux-firmware sof-firmware base base-devel"
     KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
 fi
 
@@ -509,7 +509,7 @@ if [[ "\$BLACKLIST_CHANGED" -eq 1 ]]; then
     for bpkg in "\${BLACKLIST_PKGS[@]}"; do
         for ppkg in "\${PACKAGES_SECTION_PKGS[@]}"; do
             if [[ "\$bpkg" == "\$ppkg" ]]; then
-                echo -e "\${YELLOW}[WARN]\${NC} '\$bpkg' is declared in [packages] pkgs AND blacklist — blacklist wins, it will not be installed/kept."
+                echo -e "\${YELLOW}[WARN]\${NC} '\$bpkg' is declared in [packages] pkgs AND blacklist. It will not be installed."
             fi
         done
     done
@@ -721,7 +721,7 @@ if [[ "\$ACTION" == "sync" ]]; then
     [[ -f "\$KERNEL_STATE" ]] && PREVIOUS_KERNEL_SORTED="\$(sort "\$KERNEL_STATE")"
     if [[ "\$CURRENT_KERNEL_SORTED" != "\$PREVIOUS_KERNEL_SORTED" ]]; then
         if command -v grub-mkconfig &>/dev/null && [[ -d /boot/grub ]]; then
-            echo -e "\${CYAN}[GRUB]\${NC} [kernel] changed — regenerating grub.cfg"
+            echo -e "\${CYAN}[GRUB]\${NC} [kernel] changed, remaking grub.cfg"
             grub-mkconfig -o /boot/grub/grub.cfg
         fi
     fi
