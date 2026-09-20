@@ -701,7 +701,7 @@ if [[ "\$ACTION" == "sync" ]]; then
 
     if [[ \${#REMOVED_PACKAGES[@]} -gt 0 ]]; then
         echo -e "\${CYAN}[SYNC]\${NC} Removing packages no longer declared..."
-        pacman -Rns --noconfirm "\${REMOVED_PACKAGES[@]}"
+        pacman -Rnsdd --noconfirm "\${REMOVED_PACKAGES[@]}"
     fi
 
     : > "\$PACKAGE_STATE"
