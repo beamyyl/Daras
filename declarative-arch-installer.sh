@@ -965,7 +965,7 @@ info "Using the manifest at /etc/arch/arch.conf."
 
 info "Synchronizing declarative package state..."
 apk sync
-sed -i 's/PRETTY_NAME="Artix Linux"/PRETTY_NAME="Artix Linux (declarative)"/' /etc/os-release
+sed -i 's/PRETTY_NAME="Arch Linux"/PRETTY_NAME="Arch Linux (declarative)"/' /etc/os-release
 info "Installing GRUB..."
 
 if [ "\${BOOT_MODE}" = "uefi" ]; then
