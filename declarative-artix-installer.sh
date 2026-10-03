@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# BDAIS (Beamy's Declarative Artix Install Script)
+# YADAIS (Yet Another Declarative Artix Install Script (prolly the first))
 # Supports: UEFI / BIOS + OpenRC / dinit
 # =============================================================================
 
@@ -53,17 +53,8 @@ info " BOOT MODE, INIT SYSTEM"
 info "============================================================"
 echo ""
 
-while true; do
-    ask "Boot mode - UEFI or BIOS?"
-    ask "  1) UEFI  (modern systems, GPT disk)"
-    ask "  2) BIOS  (legacy / older systems, MBR or GPT disk)"
-    read -rp "  Choice [1/2]: " BOOT_CHOICE
-    case "$BOOT_CHOICE" in
-        1) BOOT_MODE="uefi"; break ;;
-        2) BOOT_MODE="bios"; break ;;
-        *) warn "Invalid choice. Enter 1 or 2." ;;
-    esac
-done
+if [ -d /sys/firmware/efi ]; then BOOT_MODE="uefi"; else BOOT_MODE="bios"; fi
+info "Detected boot mode: $BOOT_MODE"
 echo ""
 
 if [ "$BOOT_MODE" = "uefi" ]; then
@@ -74,15 +65,15 @@ else
     info "BIOS mode selected."
     echo ""
     while true; do
-        ask "Enter the disk to install GRUB to (e.g. /dev/sda, /dev/vda)."
+        ask "Enter the disk to install the bootloader to (e.g. /dev/sda, /dev/vda)."
         ask "Whole disk, NOT a partition."
-        read -rp "  Install disk: " GRUB_DISK
-        if [ -n "$GRUB_DISK" ] && [ -b "$GRUB_DISK" ]; then
+        read -rp "  Install disk: " BOOT_DISK
+        if [ -n "$BOOT_DISK" ] && [ -b "$BOOT_DISK" ]; then
             break
         fi
         warn "Invalid block device or empty. Please try again."
     done
-    info "GRUB will be installed to: $GRUB_DISK"
+    info "The bootloader will be installed to: $BOOT_DISK"
 fi
 echo ""
 
@@ -148,9 +139,9 @@ else
     info "Installing $EDITOR_CHOICE so you can edit the manifest..."
     pacman -Sy --noconfirm nano vim glibc
 
-    BOOTMGR_PKGS="grub"
+    BOOTLOADER_PKGS="grub"
     if [ "$BOOT_MODE" = "uefi" ]; then
-        BOOTMGR_PKGS="grub efibootmgr"
+        BOOTLOADER_PKGS="grub efibootmgr"
     fi
 
     SERVICE_PKGS="dbus networkmanager cronie turnstile"
@@ -167,8 +158,10 @@ else
 [kernel]
 pkgs = { $KERNEL_PKGS }
 
-[bootmgr]
-pkgs = { $BOOTMGR_PKGS }
+[bootloader]
+pkgs = { $BOOTLOADER_PKGS }
+firmware = $BOOT_MODE
+# cmdline = rw quiet
 
 [desktop]
 metapkgs = { }
@@ -223,6 +216,12 @@ if [ -z "$KERNEL_PKGS" ]; then
     KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
 fi
 
+BOOTLOADER_NAME="$(awk '/^\[bootloader\]/{f=1; next} /^\[/{f=0} f' "$MANIFEST_SOURCE" | grep -m1 '^[[:space:]]*pkgs' | sed -E 's/.*\{(.*)\}.*/\1/' | xargs | cut -d' ' -f1)"
+case "$BOOTLOADER_NAME" in
+    grub|limine) ;;
+    *) die "[bootloader] pkgs must start with grub or limine (found '${BOOTLOADER_NAME}'). Rename [bootmgr] to [bootloader]?" ;;
+esac
+
 NEW_HOSTNAME="$(awk '/^\[hostname\]/{f=1; next} /^\[/{f=0} f && /^[[:space:]]*hostname[[:space:]]*=/ {sub(/^[^=]*=[[:space:]]*/, ""); print; exit}' "$MANIFEST_SOURCE")"
 if [ -z "$NEW_HOSTNAME" ]; then
     NEW_HOSTNAME="artix"
@@ -234,6 +233,7 @@ echo "   Init      : $INIT_SYSTEM"
 echo "   Hostname  : $NEW_HOSTNAME"
 echo "   Config    : $CONFIG_MODE"
 echo "   Kernel    : $KERNEL_PKGS"
+echo "   Bootloader: $BOOTLOADER_NAME"
 echo ""
 read -rp "  Press ENTER to continue..."
 echo ""
@@ -242,7 +242,6 @@ info "============================================================"
 info " BASE INSTALL"
 info "============================================================"
 echo ""
-
 info "Installing $KERNEL_PKGS and $INIT_SYSTEM..."
 basestrap /mnt $KERNEL_PKGS "${INIT_SYSTEM}" "elogind-${INIT_SYSTEM}"
 
@@ -253,7 +252,6 @@ cp "$MANIFEST_SOURCE" /mnt/etc/artix/artix.conf
 info "============================================================"
 info " FSTAB"
 info "============================================================"
-
 info "Generating /etc/fstab..."
 fstabgen -U /mnt > /mnt/etc/fstab
 info "fstab contents:"
@@ -263,7 +261,6 @@ echo ""
 info "============================================================"
 info " WRITING IN-CHROOT SCRIPT"
 info "============================================================"
-
 cat > /mnt/root/chroot-install.sh <<CHROOT_EOF
 #!/bin/bash
 set -e
@@ -275,7 +272,7 @@ warn()  { echo -e "\${YELLOW}[CHROOT]\${NC}  \$*"; }
 BOOT_MODE="${BOOT_MODE}"
 INIT_SYSTEM="${INIT_SYSTEM}"
 NEW_HOSTNAME="${NEW_HOSTNAME}"
-GRUB_DISK="${GRUB_DISK}"
+BOOT_DISK="${BOOT_DISK}"
 CONFIG_MODE="${CONFIG_MODE}"
 
 hwclock --systohc
@@ -310,7 +307,6 @@ cat > /usr/bin/apk <<'APK_EOF'
 #!/bin/bash
 # =============================================================================
 # apk - Artix Declarative Package Sync Tool
-# usage: apk [sync | check] [--path /path/to/manifest]
 # =============================================================================
 
 set -euo pipefail
@@ -322,8 +318,8 @@ PACKAGE_STATE="\$STATE_DIR/packages.state"
 SERVICE_STATE="\$STATE_DIR/services.state"
 USER_STATE="\$STATE_DIR/users.state"
 USER_SERVICE_STATE="\$STATE_DIR/user-services.state"
-KERNEL_STATE="\$STATE_DIR/kernel.state"
 BLACKLIST_STATE="\$STATE_DIR/blacklist.state"
+BOOTLOADER_STATE="\$STATE_DIR/bootloader.state"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
 
@@ -339,15 +335,20 @@ while [[ \$# -gt 0 ]]; do
     case "\$1" in
         sync) ACTION="sync"; shift ;;
         check|-c|--check) ACTION="check"; shift ;;
+        --reinstall-bootloader)
+            ACTION="reinstall-bootloader"
+            shift
+        ;;
         --path|-p)
             [[ \$# -ge 2 ]] || { echo -e "\${RED}[FAIL]\${NC} --path requires a manifest path."; exit 1; }
             MANIFEST="\$2"
             shift 2
             ;;
         -h|--help)
-            echo "Usage: apk [sync|check] [--path /path/to/manifest]"
+            echo "Usage: apk [sync|check|--reinstall-bootloader] [--path /path/to/manifest]"
             echo "  sync   Reconcile the manifest and run pacman -Syu first (default)."
             echo "  check  Check declarative state without changing anything."
+            echo "  --reinstall-bootloader  Reinstall the declared bootloader."
             exit 0
             ;;
         --sync|-s)
@@ -361,18 +362,23 @@ done
 [[ -f "\$MANIFEST" ]] || { echo -e "\${RED}[FAIL]\${NC} Manifest '\$MANIFEST' not found!"; exit 1; }
 
 mkdir -p "\$STATE_DIR"
+BOOT_DISK=""
+[[ -f "\$STATE_DIR/boot-disk" ]] && BOOT_DISK="\$(cat "\$STATE_DIR/boot-disk")"
 
 echo -e "\${CYAN}[APK]\${NC} Reading manifest: \$MANIFEST"
-
 if [[ "\$ACTION" == "sync" ]]; then
     echo -e "\${CYAN}[UPGRADE]\${NC} Running pacman -Syu..."
     pacman -Syu --noconfirm
 fi
 
 INIT="openrc"
+BOOTLOADER=""
+DECLARED_FIRMWARE=""
+DECLARED_CMDLINE=""
 declare -a DECLARED_PKGS=()
 declare -a META_PKGS=()
 declare -a SERVICE_PKGS=()
+declare -a BOOTLOADER_PKGS=()
 declare -a ENABLED_SERVICES=()
 declare -a KERNEL_PKGS_LIST=()
 declare -a BLACKLIST_PKGS=()
@@ -471,12 +477,24 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
         while IFS= read -r pkg; do [[ -n "\$pkg" ]] && META_PKGS+=("\$pkg"); done < <(parse_list "\${BASH_REMATCH[1]}")
         continue
     fi
+    
+    if [[ "\$SECTION" == "bootloader" && "\$line" =~ ^firmware[[:space:]]*=[[:space:]]*(.+)\$ ]]; then
+        DECLARED_FIRMWARE="\$(trim "\${BASH_REMATCH[1]}")"
+        continue
+    fi
+    
+    if [[ "\$SECTION" == "bootloader" && "\$line" =~ ^cmdline[[:space:]]*=[[:space:]]*(.+)\$ ]]; then
+        DECLARED_CMDLINE="\$(trim "\${BASH_REMATCH[1]}")"
+        continue
+    fi
 
     if [[ "\$line" =~ ^pkgs[[:space:]]*=[[:space:]]*\{(.*)\}\$ ]]; then
         while IFS= read -r pkg; do
             [[ -z "\$pkg" ]] && continue
             if [[ "\$SECTION" == "services" ]]; then
                 SERVICE_PKGS+=("\$pkg")
+            elif [[ "\$SECTION" == "bootloader" ]]; then
+                BOOTLOADER_PKGS+=("\$pkg")
             else
                 if [[ "\$SECTION" == "kernel" ]]; then KERNEL_PKGS_LIST+=("\$pkg"); fi
                 if [[ "\$SECTION" == "packages" ]]; then PACKAGES_SECTION_PKGS+=("\$pkg"); fi
@@ -485,13 +503,139 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
         done < <(parse_list "\${BASH_REMATCH[1]}")
         continue
     fi
-
     if [[ "\$SECTION" == "services" && "\$line" =~ ^enabled[[:space:]]*=[[:space:]]*\{(.*)\}\$ ]]; then
         while IFS= read -r service; do
             [[ -n "\$service" ]] && ENABLED_SERVICES+=("\$service")
         done < <(parse_list "\${BASH_REMATCH[1]}")
     fi
 done < "\$MANIFEST"
+if [[ \${#BOOTLOADER_PKGS[@]} -eq 0 ]]; then
+    echo -e "\${RED}[FAIL]\${NC} [bootloader] pkgs cannot be empty."
+    exit 1
+fi
+
+BOOTLOADER="\${BOOTLOADER_PKGS[0]}"
+
+case "\$BOOTLOADER" in
+    grub|limine) ;;
+    *)
+        echo -e "\${RED}[FAIL]\${NC} Unsupported bootloader '\$BOOTLOADER'. Supported bootloaders: grub, limine."
+        exit 1
+        ;;
+esac
+if [[ -d /sys/firmware/efi ]]; then
+    DETECTED_FIRMWARE="uefi"
+else
+    DETECTED_FIRMWARE="bios"
+fi
+
+if [[ -n "\$DECLARED_FIRMWARE" && "\$DECLARED_FIRMWARE" != "\$DETECTED_FIRMWARE" ]]; then
+    echo -e "\${RED}[FAIL]\${NC} Manifest firmware '\$DECLARED_FIRMWARE' does not match detected firmware '\$DETECTED_FIRMWARE'."
+    exit 1
+fi
+case "\$BOOTLOADER:\$DETECTED_FIRMWARE" in
+    grub:uefi)
+        if ! printf '%s\n' "\${BOOTLOADER_PKGS[@]}" | grep -qx 'efibootmgr'; then
+            echo -e "\${YELLOW}[WARN]\${NC} UEFI GRUB configuration does not include efibootmgr."
+        fi
+        ;;
+    limine:uefi)
+        if ! printf '%s\n' "\${BOOTLOADER_PKGS[@]}" | grep -qx 'efibootmgr'; then
+            echo -e "\${YELLOW}[WARN]\${NC} UEFI Limine configuration does not include efibootmgr."
+        fi
+        ;;
+esac
+bootloader_installed() {
+    case "\$BOOTLOADER:\$DETECTED_FIRMWARE" in
+        grub:uefi)   [[ -f /boot/efi/EFI/YADAS/grubx64.efi ]] ;;
+        grub:bios)   [[ -f /boot/grub/i386-pc/core.img ]] ;;
+        limine:uefi) [[ -f /boot/efi/EFI/limine/BOOTX64.EFI ]] ;;
+        limine:bios) [[ -f /boot/limine/limine-bios.sys ]] ;;
+        *) return 1 ;;
+    esac
+}
+
+limine_config() {
+    local root boot prefix dir k name img
+    root="\$(awk '\$2 == "/" {print \$1; exit}' /etc/fstab)"
+    boot="\$(awk '\$2 == "/boot" {print \$1; exit}' /etc/fstab)"
+    if [[ -z "\$boot" ]]; then boot="\$root"; prefix="/boot"; else prefix=""; fi
+    [[ "\$root" == UUID=* && "\$boot" == UUID=* ]] || { echo -e "\${RED}[FAIL]\${NC} fstab root and boot must use UUID="; exit 1; }
+
+    if [[ "\$DETECTED_FIRMWARE" == "uefi" ]]; then dir=/boot/efi/EFI/BOOT; else dir=/boot/limine; fi
+    mkdir -p "\$dir"
+
+    echo -e "\${CYAN}[BL]\${NC} Writing \$dir/limine.conf"
+    {
+        echo "timeout: 3"
+        for k in /boot/vmlinuz-*; do
+            [[ -f "\$k" ]] || continue
+            name="\${k##*/vmlinuz-}"
+            echo ""
+            echo "/Artix Linux (\$name)"
+            echo "    protocol: linux"
+            echo "    path: uuid(\${boot#UUID=}):\$prefix/vmlinuz-\$name"
+            echo "    cmdline: root=\$root \${DECLARED_CMDLINE:-rw}"
+            for img in /boot/amd-ucode.img /boot/intel-ucode.img "/boot/initramfs-\$name.img"; do
+                [[ -f "\$img" ]] || continue
+                echo "    module_path: uuid(\${boot#UUID=}):\$prefix/\${img##*/}"
+            done
+        done
+    } > "\$dir/limine.conf"
+}
+
+install_bootloader() {
+    pacman -S --needed --noconfirm "\${BOOTLOADER_PKGS[@]}"
+    case "\$BOOTLOADER:\$DETECTED_FIRMWARE" in
+        grub:uefi)
+            echo -e "\${CYAN}[BL]\${NC} Installing grub..."
+            grep -q '^GRUB_DISABLE_BOOTNEXT=' /etc/default/grub || echo 'GRUB_DISABLE_BOOTNEXT=true' >> /etc/default/grub
+            grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=YADAS
+            grub-mkconfig -o /boot/grub/grub.cfg
+            ;;
+        grub:bios)
+            [[ -n "\$BOOT_DISK" ]] || { echo -e "\${RED}[FAIL]\${NC} no boot disk recorded in \$STATE_DIR/boot-disk"; exit 1; }
+            echo -e "\${CYAN}[BL]\${NC} Installing grub..."
+            grub-install --recheck "\$BOOT_DISK"
+            grub-mkconfig -o /boot/grub/grub.cfg
+            ;;
+        limine:uefi)
+            echo -e "\${CYAN}[BL]\${NC} Installing limine..."
+            install -Dm644 /usr/share/limine/BOOTX64.EFI /boot/efi/EFI/limine/BOOTX64.EFI
+            install -Dm644 /usr/share/limine/BOOTX64.EFI /boot/efi/EFI/BOOT/BOOTX64.EFI
+            if command -v efibootmgr >/dev/null && ! efibootmgr | grep -qi limine; then
+                src="\$(findmnt -no SOURCE /boot/efi)"
+                efibootmgr --create --disk "/dev/\$(lsblk -no PKNAME "\$src")" \
+                    --part "\$(cat "/sys/class/block/\${src##*/}/partition")" \
+                    --label Limine --loader '\EFI\limine\BOOTX64.EFI' --unicode
+            fi
+            limine_config
+            ;;
+        limine:bios)
+            [[ -n "\$BOOT_DISK" ]] || { echo -e "\${RED}[FAIL]\${NC} no boot disk recorded in \$STATE_DIR/boot-disk"; exit 1; }
+            echo -e "\${CYAN}[BL]\${NC} Installing limine..."
+            install -Dm644 /usr/share/limine/limine-bios.sys /boot/limine/limine-bios.sys
+            limine bios-install "\$BOOT_DISK"
+            limine_config
+            ;;
+    esac
+}
+
+CURRENT_BOOTLOADER="\$BOOTLOADER:\$DETECTED_FIRMWARE"
+PREVIOUS_BOOTLOADER=""
+[[ -f "\$BOOTLOADER_STATE" ]] && PREVIOUS_BOOTLOADER="\$(cat "\$BOOTLOADER_STATE")"
+
+BOOTLOADER_CHANGED=0
+[[ "\$PREVIOUS_BOOTLOADER" != "\$CURRENT_BOOTLOADER" ]] && BOOTLOADER_CHANGED=1
+BOOTLOADER_MISSING=0
+bootloader_installed || BOOTLOADER_MISSING=1
+
+if [[ "\$ACTION" == "reinstall-bootloader" ]]; then
+    install_bootloader
+    printf '%s\n' "\$CURRENT_BOOTLOADER" > "\$BOOTLOADER_STATE"
+    echo -e "\${GREEN}[OK]\${NC} Bootloader reinstalled."
+    exit 0
+fi
 CURRENT_BLACKLIST_SORTED="\$(printf '%s\n' "\${BLACKLIST_PKGS[@]}" | sort)"
 PREVIOUS_BLACKLIST_SORTED=""
 if [[ -f "\$BLACKLIST_STATE" ]]; then
@@ -715,17 +859,17 @@ if [[ "\$ACTION" == "sync" ]]; then
         fi
     done
     sort -o "\$PACKAGE_STATE" "\$PACKAGE_STATE"
-
-    CURRENT_KERNEL_SORTED="\$(printf '%s\n' "\${KERNEL_PKGS_LIST[@]}" | sort)"
-    PREVIOUS_KERNEL_SORTED=""
-    [[ -f "\$KERNEL_STATE" ]] && PREVIOUS_KERNEL_SORTED="\$(sort "\$KERNEL_STATE")"
-    if [[ "\$CURRENT_KERNEL_SORTED" != "\$PREVIOUS_KERNEL_SORTED" ]]; then
-        if command -v grub-mkconfig &>/dev/null && [[ -d /boot/grub ]]; then
-            echo -e "\${CYAN}[GRUB]\${NC} [kernel] changed, remaking grub.cfg"
-            grub-mkconfig -o /boot/grub/grub.cfg
-        fi
+    if [[ "\$BOOTLOADER_CHANGED" -eq 1 || "\$BOOTLOADER_MISSING" -eq 1 ]]; then
+        install_bootloader
+    elif [[ "\$BOOTLOADER" == "limine" ]]; then
+        echo -e "\${CYAN}[BL]\${NC} Updating limine..."
+        install_bootloader
+    else
+        pacman -S --needed --noconfirm "\${BOOTLOADER_PKGS[@]}"
+        echo -e "\${CYAN}[BL]\${NC} Updating grub..."
+        grub-mkconfig -o /boot/grub/grub.cfg
     fi
-    printf '%s\n' "\${KERNEL_PKGS_LIST[@]}" | sort > "\$KERNEL_STATE"
+    printf '%s\n' "\$CURRENT_BOOTLOADER" > "\$BOOTLOADER_STATE"
 fi
 
 declare -A desired_user=()
@@ -778,7 +922,7 @@ for user in "\${!USER_SERVICES[@]}"; do
 done
 
 if [[ "\$ACTION" == "check" ]]; then
-    if [[ \${#MISSING_TARGETS[@]} -gt 0 || \${#REMOVED_TARGETS[@]} -gt 0 || \${#USER_ADDED[@]} -gt 0 || \${#USER_REMOVED[@]} -gt 0 || \${#USER_CHANGED[@]} -gt 0 ]]; then
+        if [[ \${#MISSING_TARGETS[@]} -gt 0 || \${#REMOVED_TARGETS[@]} -gt 0 || \${#USER_ADDED[@]} -gt 0 || \${#USER_REMOVED[@]} -gt 0 || \${#USER_CHANGED[@]} -gt 0 || "\$BOOTLOADER_CHANGED" -eq 1 || "\$BOOTLOADER_MISSING" -eq 1 ]]; then
         echo -e "\${YELLOW}[CHECK]\${NC} Declarative state differs from the manifest."
         exit 1
     fi
@@ -1038,23 +1182,12 @@ APK_EOF
 chmod +x /usr/bin/apk
 
 mkdir -p /etc/artix /var/lib/apk
+echo "\${BOOT_DISK}" > /var/lib/apk/boot-disk
 info "Using the manifest at /etc/artix/artix.conf."
 
 info "Synchronizing declarative package state..."
 apk sync
 sed -i 's/PRETTY_NAME="Artix Linux"/PRETTY_NAME="Artix Linux (declarative)"/' /etc/os-release
-info "Installing GRUB..."
-
-if [ "\${BOOT_MODE}" = "uefi" ]; then
-    pacman -S --noconfirm grub efibootmgr
-    echo 'GRUB_DISABLE_BOOTNEXT=true' >> /etc/default/grub
-    grub-install --target=x86_64-efi --efi-directory=/boot/efi
-else
-    pacman -S --noconfirm grub
-    grub-install --recheck "\${GRUB_DISK}"
-fi
-
-grub-mkconfig -o /boot/grub/grub.cfg
 
 echo ""
 info "============================================================"
@@ -1084,15 +1217,12 @@ info "============================================================"
 info " ENTERING CHROOT"
 info "============================================================"
 echo ""
-
 artix-chroot /mnt /bin/bash /root/chroot-install.sh
 
 info "============================================================"
 info " CLEANUP"
 info "============================================================"
-
 rm -f /mnt/root/chroot-install.sh
-
 info "Unmounting filesystems..."
 umount -R /mnt 2>/dev/null
 
