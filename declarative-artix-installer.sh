@@ -55,7 +55,6 @@ echo ""
 
 if [ -d /sys/firmware/efi ]; then BOOT_MODE="uefi"; else BOOT_MODE="bios"; fi
 info "Detected boot mode: $BOOT_MODE"
-echo ""
 
 if [ "$BOOT_MODE" = "uefi" ]; then
     mountpoint -q /mnt/boot/efi \
