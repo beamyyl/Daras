@@ -297,8 +297,12 @@ if ! grep -q '^\[multilib\]\$' /etc/pacman.conf; then
 
 [multilib]
 Include = /etc/pacman.d/mirrorlist-arch
+
+[extra]
+Include = /etc/pacman.d/mirrorlist-arch
 MULTILIB_EOF
 fi
+sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 10\nILoveCandy\nColor/' /etc/pacman.conf
 
 # Generate the locales
 sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
