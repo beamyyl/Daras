@@ -1106,7 +1106,7 @@ CHROOT_EOF
 
 chmod +x /mnt/root/chroot-install.sh
 info "In-chroot script written."
-mkdir -p /mnt/tmp && cp -r * /mnt/tmp/daras
+mkdir -p /mnt/tmp/daras && cp -r * /mnt/tmp/daras
 echo ""
 
 info "============================================================"
