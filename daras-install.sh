@@ -1047,12 +1047,10 @@ info "Using the manifest at /etc/daras/daras.conf."
 info "Synchronizing declarative package state..."
 apk sync
 
-if [ -f "/etc/daras/daras.svg" ]; then
-    mkdir -p /usr/share/icons/hicolor/scalable/apps/
-    mkdir -p /usr/share/pixmaps/
-    cp /etc/daras/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
-    cp /etc/daras/daras.svg /usr/share/pixmaps/daras.svg
-fi
+mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/
+cp logo/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
+cp logo/daras.svg /usr/share/pixmaps/daras.svg
+
 if [ -f /etc/default/grub ]; then
     sed -i 's/GRUB_DISTRIBUTOR="Arch"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
     sed -i 's/GRUB_DISTRIBUTOR="Artix"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
