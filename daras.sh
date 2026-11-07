@@ -302,7 +302,7 @@ Include = /etc/pacman.d/mirrorlist-arch
 Include = /etc/pacman.d/mirrorlist-arch
 MULTILIB_EOF
 fi
-sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 10\nILoveCandy\nColor/' /etc/pacman.conf
+sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 12\nILoveCandy\nColor/' /etc/pacman.conf
 
 # Generate the locales
 sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
