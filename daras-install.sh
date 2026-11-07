@@ -1118,8 +1118,8 @@ artix-chroot /mnt /bin/bash /root/chroot-install.sh
 info "============================================================"
 info " CLEANUP"
 info "============================================================"
-rm -f /mnt/root/chroot-install.sh
-rm -f /mnt/daras
+rm -rf /mnt/root/chroot-install.sh
+rm -rf /mnt/daras
 info "Unmounting filesystems..."
 umount -R /mnt 2>/dev/null
 
