@@ -1,6 +1,6 @@
 #!/bin/bash
-LIGHT_BLUE="\e[96m"
-NORMAL_BLUE="\e[34m"
+LIGHT_BLUE="\e[34m"
+NORMAL_BLUE="\e[38;5;25m"
 NC="\e[0m"
 
 printf "${LIGHT_BLUE}%s${NORMAL_BLUE}%s\n" "⠀⠀⠀⠀⠀⠀⠀⠀ ⠀⢀" "⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀"
