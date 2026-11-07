@@ -1070,7 +1070,7 @@ DISTRIB_RELEASE="rolling"
 DISTRIB_DESCRIPTION="Daras Linux"
 LSB_EOF
 
-mkdir -p /etc/fastfetch && cat others/ff > /etc/fastfetch/config.jsonc && cd logo && chmod +x ascii.sh && ascii.sh > /etc/fastfetch/logo.txt && cd ..
+mkdir -p /etc/fastfetch && cat others/ff > /etc/fastfetch/config.jsonc && cd logo && chmod +x ascii.sh && ./ascii.sh > /etc/fastfetch/logo.txt && cd ..
 
 info "Installing GRUB..."
 if [ "\${BOOT_MODE}" = "uefi" ]; then
