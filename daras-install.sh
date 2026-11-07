@@ -276,7 +276,7 @@ NEW_HOSTNAME="${NEW_HOSTNAME}"
 GRUB_DISK="${GRUB_DISK}"
 CONFIG_MODE="${CONFIG_MODE}"
 
-cd /tmp/daras
+cd /daras
 hwclock --systohc
 pacman -Sy --noconfirm
 
@@ -1106,7 +1106,7 @@ CHROOT_EOF
 
 chmod +x /mnt/root/chroot-install.sh
 info "In-chroot script written."
-mkdir -p /mnt/tmp/daras && cp -r * /mnt/tmp/daras
+mkdir -p /mnt/daras && cp -r * /mnt/daras
 echo ""
 
 info "============================================================"
@@ -1119,6 +1119,7 @@ info "============================================================"
 info " CLEANUP"
 info "============================================================"
 rm -f /mnt/root/chroot-install.sh
+rm -f /mnt/daras
 info "Unmounting filesystems..."
 umount -R /mnt 2>/dev/null
 
