@@ -1073,6 +1073,10 @@ DISTRIB_RELEASE="rolling"
 DISTRIB_DESCRIPTION="Daras Linux"
 LSB_EOF
 
+mkdir -p /etc/fastfetch
+cat ff > /etc/fastfetch/config.jsonc
+ascii.sh > /etc/fastfetch/logo.txt
+
 info "Installing GRUB..."
 if [ "\${BOOT_MODE}" = "uefi" ]; then
     pacman -S --noconfirm grub efibootmgr
