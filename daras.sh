@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# YADAIS (Yet another (first) Declarative Artix Install Script)
+# Daras Install script (Declarative Artix System Install Script)
 # Supports: UEFI / BIOS + OpenRC / dinit
 # =============================================================================
 
@@ -20,10 +20,10 @@ done
 clear
 echo ""
 echo -e "${CYAN}============================================================${NC}"
-echo -e "${CYAN}=                    ARTIX INSTALLER                       =${NC}"
+echo -e "${CYAN}=                    DARAS INSTALLER                       =${NC}"
 echo -e "${CYAN}============================================================${NC}"
 echo ""
-info "This script will install Artix to /mnt."
+info "This script will install Daras to /mnt."
 info "Your partitions must be formatted and mounted BEFORE continuing."
 echo ""
 echo "  Mount commands (UEFI):"
@@ -108,7 +108,7 @@ echo ""
 
 while true; do
     ask "Do you want to use an existing configuration, or manually edit a template before the installer?"
-    ask "  1) Existing  (uses artix.conf sitting next to this script, unmodified)"
+    ask "  1) Existing  (uses daras.conf sitting next to this script, unmodified)"
     ask "  2) Template  (open a starting manifest in an editor before continuing)"
     read -rp "  Choice [1/2]: " CONFIG_CHOICE
     case "$CONFIG_CHOICE" in
@@ -124,13 +124,13 @@ EDITOR_CHOICE=""
 KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
 
 if [ "$CONFIG_MODE" = "existing" ]; then
-    MANIFEST_SOURCE="$SCRIPT_DIR/artix.conf"
+    MANIFEST_SOURCE="$SCRIPT_DIR/daras.conf"
     [ -f "$MANIFEST_SOURCE" ] \
-        || die "No artix.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
+        || die "No daras.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
     sed -i -E "s/^[[:space:]]*init[[:space:]]*=.*/init = $INIT_SYSTEM/" "$MANIFEST_SOURCE"
     info "Using existing configuration: $MANIFEST_SOURCE"
 else
-    MANIFEST_SOURCE="/tmp/artix-template.conf"
+    MANIFEST_SOURCE="/tmp/daras-template.conf"
 
     while true; do
         ask "Which editor would you like to use?"
@@ -162,7 +162,7 @@ else
     fi
 
     cat > "$MANIFEST_SOURCE" <<EOF
-# Artix's configuration file
+# Daras configuration file
 
 [kernel]
 pkgs = { $KERNEL_PKGS }
@@ -196,7 +196,7 @@ pkgs = { }
 # wheel = allowed no_sudo_password
 
 [hostname]
-hostname = artix
+hostname = daras
 
 [timezone]
 # timezone = Region/Capital
@@ -225,7 +225,7 @@ fi
 
 NEW_HOSTNAME="$(awk '/^\[hostname\]/{f=1; next} /^\[/{f=0} f && /^[[:space:]]*hostname[[:space:]]*=/ {sub(/^[^=]*=[[:space:]]*/, ""); print; exit}' "$MANIFEST_SOURCE")"
 if [ -z "$NEW_HOSTNAME" ]; then
-    NEW_HOSTNAME="artix"
+    NEW_HOSTNAME="daras"
 fi
 
 info "Configuration summary:"
@@ -247,8 +247,8 @@ info "Installing $KERNEL_PKGS and $INIT_SYSTEM..."
 basestrap /mnt $KERNEL_PKGS "${INIT_SYSTEM}" "elogind-${INIT_SYSTEM}"
 
 info "Copying the manifest into the target..."
-mkdir -p /mnt/etc/artix
-cp "$MANIFEST_SOURCE" /mnt/etc/artix/artix.conf
+mkdir -p /mnt/etc/daras
+cp "$MANIFEST_SOURCE" /mnt/etc/daras/daras.conf
 
 info "============================================================"
 info " FSTAB"
@@ -313,13 +313,13 @@ info "Installing apk..."
 cat > /usr/bin/apk <<'APK_EOF'
 #!/bin/bash
 # =============================================================================
-# apk - Artix Declarative Package Sync Tool
+# apk - Daras Declarative Package Sync Tool
 # usage: apk [sync | check] [--path /path/to/manifest]
 # =============================================================================
 
 set -euo pipefail
 
-MANIFEST="/etc/artix/artix.conf"
+MANIFEST="/etc/daras/daras.conf"
 ACTION="sync"
 STATE_DIR="/var/lib/apk"
 PACKAGE_STATE="\$STATE_DIR/packages.state"
@@ -1041,12 +1041,12 @@ echo -e "\${GREEN}[OK]\${NC} APK reconciliation complete."
 APK_EOF
 chmod +x /usr/bin/apk
 
-mkdir -p /etc/artix /var/lib/apk
-info "Using the manifest at /etc/artix/artix.conf."
+mkdir -p /etc/daras /var/lib/apk
+info "Using the manifest at /etc/daras/daras.conf."
 
 info "Synchronizing declarative package state..."
 apk sync
-sed -i 's/PRETTY_NAME="Artix Linux"/PRETTY_NAME="Artix Linux (declarative)"/' /etc/os-release
+sed -i 's/PRETTY_NAME="Artix Linux"/PRETTY_NAME="Daras Linux (declarative)"/' /etc/os-release
 info "Installing GRUB..."
 
 if [ "\${BOOT_MODE}" = "uefi" ]; then
