@@ -1046,9 +1046,34 @@ info "Using the manifest at /etc/daras/daras.conf."
 
 info "Synchronizing declarative package state..."
 apk sync
-sed -i 's/PRETTY_NAME="Artix Linux"/PRETTY_NAME="Daras Linux (declarative)"/' /etc/os-release
-info "Installing GRUB..."
 
+if [ -f "/etc/daras/daras.svg" ]; then
+    mkdir -p /usr/share/icons/hicolor/scalable/apps/
+    mkdir -p /usr/share/pixmaps/
+    cp /etc/daras/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
+    cp /etc/daras/daras.svg /usr/share/pixmaps/daras.svg
+fi
+if [ -f /etc/default/grub ]; then
+    sed -i 's/GRUB_DISTRIBUTOR="Arch"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
+    sed -i 's/GRUB_DISTRIBUTOR="Artix"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
+fi
+sed -i 's/^NAME=.*/NAME="Daras"/' /etc/os-release
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Daras Linux"/' /etc/os-release
+sed -i 's/^ID=.*/ID=daras/' /etc/os-release
+
+if grep -q "^LOGO=" /etc/os-release; then
+    sed -i 's/^LOGO=.*/LOGO=daras/' /etc/os-release
+else
+    echo 'LOGO=daras' >> /etc/os-release
+fi
+
+cat > /etc/lsb-release << 'LSB_EOF'
+DISTRIB_ID="Daras"
+DISTRIB_RELEASE="rolling"
+DISTRIB_DESCRIPTION="Daras Linux"
+LSB_EOF
+
+info "Installing GRUB..."
 if [ "\${BOOT_MODE}" = "uefi" ]; then
     pacman -S --noconfirm grub efibootmgr
     echo 'GRUB_DISABLE_BOOTNEXT=true' >> /etc/default/grub
