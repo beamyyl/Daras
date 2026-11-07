@@ -162,8 +162,6 @@ else
     fi
 
     cat > "$MANIFEST_SOURCE" <<EOF
-# Daras configuration file
-
 [kernel]
 pkgs = { $KERNEL_PKGS }
 
