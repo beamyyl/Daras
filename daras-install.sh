@@ -1045,6 +1045,7 @@ info "Using the manifest at /etc/daras/daras.conf."
 
 info "Synchronizing declarative package state..."
 apk sync
+pacman -Rnsdd geocode-glib-common --noconfirm && pacman -S geocode-glib --noconfirm
 
 mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/
 cp logo/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
