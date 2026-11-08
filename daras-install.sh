@@ -13,8 +13,7 @@ die()   { echo -e "${RED}[FAIL]${NC}  $*"; exit 1; }
 ask()   { echo -e "${CYAN}[INPUT]${NC} $*"; }
 
 for cmd in basestrap fstabgen artix-chroot; do
-    command -v "$cmd" &>/dev/null \
-        || die "'$cmd' not found. Are you booted from the Artix live ISO?"
+    command -v "$cmd" &>/dev/null || die "'$cmd' not found. Are you booted from the Artix live ISO?"
 done
 
 clear
@@ -125,8 +124,7 @@ KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
 
 if [ "$CONFIG_MODE" = "existing" ]; then
     MANIFEST_SOURCE="$SCRIPT_DIR/daras.conf"
-    [ -f "$MANIFEST_SOURCE" ] \
-        || die "No daras.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
+    [ -f "$MANIFEST_SOURCE" ] || die "No daras.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
     sed -i -E "s/^[[:space:]]*init[[:space:]]*=.*/init = $INIT_SYSTEM/" "$MANIFEST_SOURCE"
     info "Using existing configuration: $MANIFEST_SOURCE"
 else
@@ -1002,8 +1000,7 @@ if [[ "\$ACTION" == "sync" ]]; then
     fi
 fi
 
-# Hostname
-
+# hostname
 if [[ "\$ACTION" == "sync" && -n "\$DECLARED_HOSTNAME" ]]; then
     CURRENT_HOSTNAME="\$(cat /etc/hostname 2>/dev/null || true)"
     if [[ "\$CURRENT_HOSTNAME" != "\$DECLARED_HOSTNAME" ]]; then
@@ -1082,7 +1079,6 @@ else
     pacman -S --noconfirm grub
     grub-install --recheck "\${GRUB_DISK}"
 fi
-
 grub-mkconfig -o /boot/grub/grub.cfg
 
 echo ""
