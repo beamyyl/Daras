@@ -1,8 +1,8 @@
 #!/bin/bash
 LIGHT_BLUE="\e[34m"
-NORMAL_BLUE="\e[38;5;20m"
-
+NORMAL_BLUE="\e[38;5;25m"
 NC="\e[0m"
+
 printf "${LIGHT_BLUE}%s${NORMAL_BLUE}%s${NC}\n" "          z" ""
 printf "${LIGHT_BLUE}%s${NORMAL_BLUE}%s${NC}\n" "         Mz" "0"
 printf "${LIGHT_BLUE}%s${NORMAL_BLUE}%s${NC}\n" "        MMz" "00"
