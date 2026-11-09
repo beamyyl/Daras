@@ -19,7 +19,7 @@ The installer bootstraps the base system using `basestrap`, configures init syst
 ## File Structure & Requirements
 
 ### Pre-installation Requirements
-The installation script must be run from an **Artix Live ISO**. Once booted,  Also, you must format your partitions before starting the installer (root must be mounted to `/mnt`, EFI-partition (for efi systems) to `/mnt/boot/efi`). 
+The installation script must be run from an **Artix Live ISO**. 
 
 ---
 
