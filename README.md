@@ -1,5 +1,5 @@
 # Daras Linux
-https://github.com/beamyyl/Daras/blob/main/others/daras.svg
+https://raw.githubusercontent.com/beamyyl/Daras/refs/heads/main/others/daras.svg?token=GHSAT0AAAAAAEKKAZEQQAM3U7JEAPEIKH6E2XSF6LQ
 
 **Daras Linux** is an Artix-based declarative and reproducible distribution that supports both OpenRC and dinit.
 (Daras = **D**eclarative **a**nd **r**eproducible **a**rtix **s**ystem)
