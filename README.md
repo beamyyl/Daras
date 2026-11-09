@@ -12,7 +12,7 @@ The installer bootstraps the base system using `basestrap`, configures init syst
 - **Multi-Init Support**: Supports `OpenRC` and `dinit`.
 - **Declarative System Wrapper (`apk`)**: Built-in system management engine driven by the `/etc/daras/daras.conf` configuration file.
 - **System Reconciliation**: `apk` automatically syncs installed packages, package blacklists, system services, users, user groups, shells, and user-level init services.
-- **Custom Repository Integration**: Includes pre-configured access to the `[daras]` custom pacman repository.
+- **Custom Repository Integration**: Includes pre-configured access to the `[daras]` custom [pacman repository](https://github.com/beamyyl/daras-repo).
 
 ---
 
