@@ -64,17 +64,17 @@ The system configuration is defined in `/etc/daras/daras.conf` (or passed to the
 
 ```toml
 [kernel]
-pkgs = { linux linux-firmware sof-firmware base base-devel }
+pkgs = { linux-zen linux-zen-headers linux-firmware sof-firmware base base-devel }
 
 [bootmgr]
 pkgs = { grub efibootmgr }
 
 [desktop]
-metapkgs = { }
-pkgs = { }
+metapkgs = { plasma }
+pkgs = { konsole dolphin }
 
 [packages]
-pkgs = { sudo neovim git fastfetch }
+pkgs = { sudo neovim git fastfetch fish }
 blacklist = { geocode-glib-common }
 
 [fonts]
@@ -98,7 +98,7 @@ timezone = UTC
 
 [user:beamy]
 groups = { wheel audio video input }
-shell = /bin/bash
+shell = /usr/bin/fish
 
 [user-services]
 beamy = { pipewire wireplumber pipewire-pulse }
