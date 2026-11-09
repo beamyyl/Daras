@@ -298,9 +298,11 @@ Include = /etc/pacman.d/mirrorlist-arch
 Include = /etc/pacman.d/mirrorlist-arch
 MULTILIB_EOF
 fi
+if ! grep -q '^\[daras\]$' /etc/pacman.conf; then
+    sudo sed -i '/^\[system\]$/i [daras]\nSigLevel = Optional TrustAll\nServer = https://raw.githubusercontent.com/beamyyl/daras-repo/main/\n' /etc/pacman.conf
+fi
 sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 12\nILoveCandy\nColor/' /etc/pacman.conf
 
-# Generate the locales
 sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
 echo "LANG=en_US.UTF-8" > /etc/locale.conf
@@ -1066,8 +1068,6 @@ DISTRIB_ID="Daras"
 DISTRIB_RELEASE="rolling"
 DISTRIB_DESCRIPTION="Daras Linux"
 LSB_EOF
-
-mkdir -p /etc/fastfetch && cat others/ff > /etc/fastfetch/config.jsonc && cd logo && chmod +x ascii.sh && ./ascii.sh > /etc/fastfetch/logo.txt && cd .. && echo 'echo opsec' > /usr/bin/opsec && chmod +x opsec
 
 info "Installing GRUB..."
 if [ "\${BOOT_MODE}" = "uefi" ]; then
