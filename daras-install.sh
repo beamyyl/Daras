@@ -115,12 +115,18 @@ echo ""
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EDITOR_CHOICE=""
-KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
+SYSTEM_PKGS="linux linux-firmware sof-firmware base base-devel"
+    if [ "$CONFIG_MODE" = "existing" ]; then
+        MANIFEST_SOURCE="$SCRIPT_DIR/daras.conf"
+        [ -f "$MANIFEST_SOURCE" ] || die "No daras.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
 
-if [ "$CONFIG_MODE" = "existing" ]; then
-    MANIFEST_SOURCE="$SCRIPT_DIR/daras.conf"
-    [ -f "$MANIFEST_SOURCE" ] || die "No daras.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
-    sed -i -E "s/^[[:space:]]*init[[:space:]]*=.*/init = $INIT_SYSTEM/" "$MANIFEST_SOURCE"
+        if ! grep -q '^\[system\]$' "$MANIFEST_SOURCE"; then
+        sed -i 's/^\[kernel\]$/[system]/' "$MANIFEST_SOURCE"
+    fi
+    if ! grep -q '^\[system\]$' "$MANIFEST_SOURCE"; then
+        die "Existing manifest is missing [system]."
+    fi
+    sed -i -E '/^\[system\]$/,/^\[/ s/^[[:space:]]*init[[:space:]]*=.*/init = '"$INIT_SYSTEM"'/' "$MANIFEST_SOURCE"
     info "Using existing configuration: $MANIFEST_SOURCE"
 else
     MANIFEST_SOURCE="/tmp/daras-template.conf"
@@ -155,8 +161,9 @@ else
     fi
 
     cat > "$MANIFEST_SOURCE" <<EOF
-[kernel]
-pkgs = { $KERNEL_PKGS }
+[system]
+pkgs = { $SYSTEM_PKGS }
+init = $INIT_SYSTEM
 
 [bootmgr]
 pkgs = { $BOOTMGR_PKGS }
@@ -192,15 +199,15 @@ hostname = daras
 [timezone]
 # timezone = Region/Capital
 
-# User example
+# [1cmd]
+# sh = "your-command-here"
+
 # [user:beamy]
 # groups = { wheel audio video input }
 # shell = /bin/bash
 # [user-services]
 # beamy = { pipewire wireplumber pipewire-pulse }
 
-# Do NOT change the init line. If you wanna switch inits, clean reinstall is the safest way to do so.
-init = $INIT_SYSTEM
 EOF
 
     info "Opening $MANIFEST_SOURCE in $EDITOR_CHOICE. Save and quit when you're done."
@@ -208,10 +215,11 @@ EOF
     "$EDITOR_CHOICE" "$MANIFEST_SOURCE"
 fi
 
-KERNEL_PKGS="$(awk '/^\[kernel\]/{f=1; next} /^\[/{f=0} f' "$MANIFEST_SOURCE" | grep -m1 'pkgs' | sed -E 's/.*\{(.*)\}.*/\1/' | xargs)"
-if [ -z "$KERNEL_PKGS" ]; then
-    warn "No packages found in [kernel]. Using linux linux-firmware sof-firmware base base-devel"
-    KERNEL_PKGS="linux linux-firmware sof-firmware base base-devel"
+SYSTEM_PKGS="$(awk '/^\[system\]/{f=1; next} /^\[/{f=0} f' "$MANIFEST_SOURCE" | grep -m1 'pkgs' | sed -E 's/.*\{(.*)\}.*/\1/' | xargs)"
+
+if [ -z "$SYSTEM_PKGS" ]; then
+    warn "No packages found in [system]. Using linux linux-firmware sof-firmware base base-devel"
+    SYSTEM_PKGS="linux linux-firmware sof-firmware base base-devel"
 fi
 
 NEW_HOSTNAME="$(awk '/^\[hostname\]/{f=1; next} /^\[/{f=0} f && /^[[:space:]]*hostname[[:space:]]*=/ {sub(/^[^=]*=[[:space:]]*/, ""); print; exit}' "$MANIFEST_SOURCE")"
@@ -224,7 +232,7 @@ echo "   Boot mode : $BOOT_MODE"
 echo "   Init      : $INIT_SYSTEM"
 echo "   Hostname  : $NEW_HOSTNAME"
 echo "   Config    : $CONFIG_MODE"
-echo "   Kernel    : $KERNEL_PKGS"
+echo "   System    : $SYSTEM_PKGS"
 echo ""
 read -rp "  Press ENTER to continue..."
 echo ""
@@ -234,8 +242,8 @@ info " BASE INSTALL"
 info "============================================================"
 echo ""
 
-info "Installing $KERNEL_PKGS and $INIT_SYSTEM..."
-basestrap /mnt $KERNEL_PKGS "${INIT_SYSTEM}" "elogind-${INIT_SYSTEM}"
+info "Installing $SYSTEM_PKGS and $INIT_SYSTEM..."
+basestrap /mnt $SYSTEM_PKGS "${INIT_SYSTEM}" "elogind-${INIT_SYSTEM}"
 
 info "Copying the manifest into the target..."
 mkdir -p /mnt/etc/daras
@@ -295,7 +303,7 @@ Include = /etc/pacman.d/mirrorlist-arch
 MULTILIB_EOF
 fi
 if ! grep -q '^\[daras\]$' /etc/pacman.conf; then
-    sudo sed -i '/^\[system\]$/i [daras]\nSigLevel = Optional TrustAll\nServer = https://raw.githubusercontent.com/beamyyl/daras-repo/main/\n' /etc/pacman.conf
+    sed -i '/^\[system\]$/i [daras]\nSigLevel = Optional TrustAll\nServer = https://raw.githubusercontent.com/beamyyl/daras-repo/main/\n' /etc/pacman.conf
 fi
 sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 12\nILoveCandy\nColor/' /etc/pacman.conf
 
@@ -421,7 +429,7 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
         continue
     fi
 
-    if [[ "\$line" =~ ^init[[:space:]]*=[[:space:]]*([a-zA-Z0-9_-]+)\$ ]]; then
+    if [[ "\$SECTION" == "system" && "\$line" =~ ^init[[:space:]]*=[[:space:]]*([a-zA-Z0-9_-]+)\$ ]]; then
         INIT="\${BASH_REMATCH[1]}"
         continue
     fi
@@ -476,7 +484,7 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
             if [[ "\$SECTION" == "services" ]]; then
                 SERVICE_PKGS+=("\$pkg")
             else
-                if [[ "\$SECTION" == "kernel" ]]; then KERNEL_PKGS_LIST+=("\$pkg"); fi
+                if [[ "\$SECTION" == "system" ]]; then KERNEL_PKGS_LIST+=("\$pkg"); fi
                 if [[ "\$SECTION" == "packages" ]]; then PACKAGES_SECTION_PKGS+=("\$pkg"); fi
                 DECLARED_PKGS+=("\$pkg")
             fi
@@ -719,7 +727,7 @@ if [[ "\$ACTION" == "sync" ]]; then
     [[ -f "\$KERNEL_STATE" ]] && PREVIOUS_KERNEL_SORTED="\$(sort "\$KERNEL_STATE")"
     if [[ "\$CURRENT_KERNEL_SORTED" != "\$PREVIOUS_KERNEL_SORTED" ]]; then
         if command -v grub-mkconfig &>/dev/null && [[ -d /boot/grub ]]; then
-            echo -e "\${CYAN}[GRUB]\${NC} [kernel] changed, remaking grub.cfg"
+            echo -e "\${CYAN}[GRUB]\${NC} [system] changed, remaking grub.cfg"
             grub-mkconfig -o /boot/grub/grub.cfg
         fi
     fi
@@ -1042,8 +1050,10 @@ apk sync
 pacman -Rnsdd geocode-glib-common --noconfirm && pacman -S geocode-glib --noconfirm
 
 mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/
-cp logo/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
-cp logo/daras.svg /usr/share/pixmaps/daras.svg
+if [ -f others/daras.svg ]; then
+    cp others/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
+    cp others/daras.svg /usr/share/pixmaps/daras.svg
+fi
 
 if [ -f /etc/default/grub ]; then
     sed -i 's/GRUB_DISTRIBUTOR="Arch"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
@@ -1075,6 +1085,31 @@ else
     grub-install --recheck "\${GRUB_DISK}"
 fi
 grub-mkconfig -o /boot/grub/grub.cfg
+
+ONE_CMD="\$(awk '
+    /^\[1cmd\][[:space:]]*$/ {
+        in_section = 1
+        next
+    }
+    /^\[/ {
+        if (in_section) exit
+    }
+    in_section && /^[[:space:]]*sh[[:space:]]*=/ {
+        sub(/^[^=]*=[[:space:]]*/, "")
+        if (substr(\$0, 1, 1) == "\"" && substr(\$0, length(\$0), 1) == "\"") {
+            \$0 = substr(\$0, 2, length(\$0) - 2)
+        }
+        print
+        exit
+    }
+' /etc/daras/daras.conf)"
+
+if [[ -n "\$ONE_CMD" && ! -e /var/lib/daras/1cmd.done ]]; then
+    mkdir -p /var/lib/daras
+    touch /var/lib/daras/1cmd.done
+    info "Executing one-time command..."
+    sh -c "\$ONE_CMD"
+fi
 
 echo ""
 info "============================================================"
