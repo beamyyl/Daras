@@ -80,19 +80,7 @@ else
 fi
 echo ""
 
-while true; do
-    ask "Init system?"
-    ask "  1) OpenRC"
-    ask "  2) dinit"
-    read -rp "  Choice [1/2]: " INIT_CHOICE
-    case "$INIT_CHOICE" in
-        1) INIT_SYSTEM="openrc"; break ;;
-        2) INIT_SYSTEM="dinit"; break ;;
-        *) warn "Invalid choice. Enter 1 or 2." ;;
-    esac
-done
-echo ""
-info "Selected: boot=$BOOT_MODE  init=$INIT_SYSTEM"
+info "Selected: boot=$BOOT_MODE"
 echo ""
 
 info "============================================================"
@@ -126,7 +114,6 @@ SYSTEM_PKGS="linux linux-firmware sof-firmware base base-devel"
     if ! grep -q '^\[system\]$' "$MANIFEST_SOURCE"; then
         die "Existing manifest is missing [system]."
     fi
-    sed -i -E '/^\[system\]$/,/^\[/ s/^[[:space:]]*init[[:space:]]*=.*/init = '"$INIT_SYSTEM"'/' "$MANIFEST_SOURCE"
     info "Using existing configuration: $MANIFEST_SOURCE"
 else
     MANIFEST_SOURCE="/tmp/daras-template.conf"
@@ -153,24 +140,22 @@ else
     fi
 
     SERVICE_PKGS="dbus networkmanager cronie turnstile"
-    ENABLED_SERVICES="dbus elogind NetworkManager cronie"
-    if [ "$INIT_SYSTEM" = "openrc" ]; then
-        ENABLED_SERVICES="$ENABLED_SERVICES turnstile"
-    else
-        ENABLED_SERVICES="$ENABLED_SERVICES turnstiled"
-    fi
+    ENABLED_SERVICES="dbus elogind NetworkManager cronie turnstiled"
 
     cat > "$MANIFEST_SOURCE" <<EOF
 [system]
 pkgs = { $SYSTEM_PKGS }
-init = $INIT_SYSTEM
+init = dinit
+# Do NOT change the init line. If you wish to change the init-system, reinstall.
 
 [bootmgr]
 pkgs = { $BOOTMGR_PKGS }
+# Keep these as-is, I still haven't implemented support for other bootmgrs.
 
 [desktop]
 metapkgs = { }
 pkgs = { }
+# Inside of 'metapkgs', you should add a desktop environment (ex: plasma). 'pkgs' is mostly for apps like 'dolphin konsole...', but you can still add anything you'd like!
 
 [packages]
 pkgs = { sudo neovim }
@@ -182,6 +167,7 @@ pkgs = { ttf-iosevka-nerd ttf-adwaitamono-nerd }
 [services]
 # pkgs = { $SERVICE_PKGS pipewire wireplumber pipewire-pulse }
 pkgs = { $SERVICE_PKGS }
+# The 'turnstile' package in the enabled section differs from openrc to dinit. On openrc, the service is 'turnstile'. On dinit, the service is 'turnstiled'.
 enabled = { $ENABLED_SERVICES }
 
 [drivers]
@@ -192,6 +178,7 @@ pkgs = { }
 [sudo]
 # wheel = allowed
 # wheel = allowed no_sudo_password
+# If you wish to use doas / others, comment/delete the whole sudo section, remove it from [packages] and add it to blacklist. The doas package is 'opendoas' and the doas configuration *must be edited manually*. For other sudo configurations, use 'visudo'.
 
 [hostname]
 hostname = daras
@@ -201,13 +188,13 @@ hostname = daras
 
 # [1cmd]
 # sh = "your-command-here"
+# This lets you run a set of commands during installation. For example, you can make 'sh = "passwd beamy"', and many more, like setting up /etc/doas.conf automatically.
 
 # [user:beamy]
 # groups = { wheel audio video input }
 # shell = /bin/bash
 # [user-services]
 # beamy = { pipewire wireplumber pipewire-pulse }
-
 EOF
 
     info "Opening $MANIFEST_SOURCE in $EDITOR_CHOICE. Save and quit when you're done."
@@ -215,6 +202,17 @@ EOF
     "$EDITOR_CHOICE" "$MANIFEST_SOURCE"
 fi
 
+INIT_SYSTEM="$(awk '/^\[system\]/{f=1; next} /^\[/{f=0} f && /^[[:space:]]*init[[:space:]]*=/ {sub(/^[^=]*=[[:space:]]*/, ""); print; exit}' "$MANIFEST_SOURCE")"
+case "$INIT_SYSTEM" in
+    openrc|dinit)
+        ;;
+    "")
+        die "Missing init setting in [system]. Add 'init = openrc' or 'init = dinit' to the manifest."
+        ;;
+    *)
+        die "Invalid init system '$INIT_SYSTEM' in [system]. Use 'openrc' or 'dinit'."
+        ;;
+esac
 SYSTEM_PKGS="$(awk '/^\[system\]/{f=1; next} /^\[/{f=0} f' "$MANIFEST_SOURCE" | grep -m1 'pkgs' | sed -E 's/.*\{(.*)\}.*/\1/' | xargs)"
 
 if [ -z "$SYSTEM_PKGS" ]; then
@@ -387,7 +385,6 @@ if [[ "\$ACTION" == "sync" ]]; then
     pacman -Syu --noconfirm "\${PACMAN_ASK_ARGS[@]}"
 fi
 
-INIT="openrc"
 declare -a DECLARED_PKGS=()
 declare -a META_PKGS=()
 declare -a SERVICE_PKGS=()
@@ -402,6 +399,7 @@ declare -A USER_SERVICES=()
 WHEEL_SUDO_MODE=""
 DECLARED_HOSTNAME=""
 DECLARED_TIMEZONE=""
+INIT=""
 
 trim() {
     local x="\$1"
@@ -1059,7 +1057,7 @@ info "Using the manifest at /etc/daras/daras.conf."
 
 info "Synchronizing declarative package state..."
 apk sync
-pacman -Rnsdd geocode-glib-common --noconfirm && pacman -S geocode-glib --noconfirm
+pacman -S geocode-glib --noconfirm
 
 mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/
 if [ -f others/daras.svg ]; then
