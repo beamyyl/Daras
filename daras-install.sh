@@ -1056,13 +1056,14 @@ info "Using the manifest at /etc/daras/daras.conf."
 
 info "Synchronizing declarative package state..."
 apk sync --always-yes
-pacman -S geocode-glib --noconfirm --ask=4
+pacman -S geocode-glib librsvg --noconfirm --ask=4
 
-mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/ && rm -rf /usr/share/pixmaps/artixlinux-logo.svg /usr/share/pixmaps/artixlinux-logo.png /usr/share/pixmaps/artixlinux-logo-text-dark.svg /usr/share/pixmaps/artixlinux-logo-text.svg
 if [ -f others/daras.svg ]; then
+    mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/ 
     cp others/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
     cp others/daras.svg /usr/share/pixmaps/daras.svg
 fi
+rm -f /usr/share/pixmaps/artixlinux-logo.svg /usr/share/pixmaps/artixlinux-logo.png /usr/share/pixmaps/artixlinux-logo-text-dark.svg /usr/share/pixmaps/artixlinux-logo-text.svg && chmod +x others/gdmpatch.sh && ./others/gdmpatch.sh
 
 if [ -f /etc/default/grub ]; then
     sed -i 's/GRUB_DISTRIBUTOR="Arch"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
