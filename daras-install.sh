@@ -1058,7 +1058,7 @@ info "Synchronizing declarative package state..."
 apk sync --always-yes
 pacman -S geocode-glib --noconfirm --ask=4
 
-mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/
+mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/ && rm -rf /usr/share/pixmaps/artixlinux-logo.svg /usr/share/pixmaps/artixlinux-logo.png /usr/share/pixmaps/artixlinux-logo-text-dark.svg /usr/share/pixmaps/artixlinux-logo-text.svg
 if [ -f others/daras.svg ]; then
     cp others/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
     cp others/daras.svg /usr/share/pixmaps/daras.svg
