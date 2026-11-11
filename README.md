@@ -63,7 +63,7 @@ sudo ./daras-install.sh
 
 The system configuration is defined in `/etc/daras/daras.conf` (or passed to the installer). Below are two examples of the manifest template:
 
-```shell
+```ini
 [system]
 pkgs = { linux-zen linux-zen-headers linux-firmware sof-firmware base base-devel }
 init = openrc
@@ -106,7 +106,7 @@ shell = /usr/bin/fish
 beamy = { pipewire wireplumber pipewire-pulse }
 ```
 
-```shell
+```yaml
 [system]
 pkgs = { linux-lts linux-lts-headers linux-firmware sof-firmware base base-devel }
 init = dinit
