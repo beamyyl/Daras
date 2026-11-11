@@ -303,7 +303,7 @@ fi
 if ! grep -q '^\[daras\]$' /etc/pacman.conf; then
     sed -i '/^\[system\]$/i [daras]\nSigLevel = Optional TrustAll\nServer = https://raw.githubusercontent.com/beamyyl/daras-repo/main/\n' /etc/pacman.conf
 fi
-sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 12\nILoveCandy\nColor/' /etc/pacman.conf
+sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 15\nILoveCandy\nColor/' /etc/pacman.conf
 
 sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
