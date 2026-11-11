@@ -1063,7 +1063,8 @@ if [ -f others/daras.svg ]; then
     cp others/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
     cp others/daras.svg /usr/share/pixmaps/daras.svg
 fi
-rm -f /usr/share/pixmaps/artixlinux-logo.svg /usr/share/pixmaps/artixlinux-logo.png /usr/share/pixmaps/artixlinux-logo-text-dark.svg /usr/share/pixmaps/artixlinux-logo-text.svg && chmod +x others/gdmpatch.sh && ./others/gdmpatch.sh
+rm -f /usr/share/pixmaps/artixlinux-logo.svg /usr/share/pixmaps/artixlinux-logo.png /usr/share/pixmaps/artixlinux-logo-text-dark.svg /usr/share/pixmaps/artixlinux-logo-text.svg
+chmod +x others/gdmpatch.sh && ./others/gdmpatch.sh
 
 if [ -f /etc/default/grub ]; then
     sed -i 's/GRUB_DISTRIBUTOR="Arch"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
@@ -1116,9 +1117,9 @@ ONE_CMD="\$(awk '
 
 if [[ -n "\$ONE_CMD" && ! -e /var/lib/daras/1cmd.done ]]; then
     mkdir -p /var/lib/daras
-    touch /var/lib/daras/1cmd.done
     info "Executing one-time command..."
     sh -c "\$ONE_CMD"
+    touch /var/lib/daras/1cmd.done
 fi
 
 echo ""
