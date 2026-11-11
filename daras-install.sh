@@ -184,7 +184,7 @@ pkgs = { }
 hostname = daras
 
 [timezone]
-# timezone = Region/Capital
+# timezone = Europe/Amsterdam
 
 # [1cmd]
 # sh = "your-command-here"
