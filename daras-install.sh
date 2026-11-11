@@ -1015,7 +1015,6 @@ if [[ "\$ACTION" == "sync" ]]; then
     fi
 fi
 
-# hostname
 if [[ "\$ACTION" == "sync" && -n "\$DECLARED_HOSTNAME" ]]; then
     CURRENT_HOSTNAME="\$(cat /etc/hostname 2>/dev/null || true)"
     if [[ "\$CURRENT_HOSTNAME" != "\$DECLARED_HOSTNAME" ]]; then
