@@ -106,7 +106,7 @@ shell = /usr/bin/fish
 beamy = { pipewire wireplumber pipewire-pulse }
 ```
 
-```yaml
+```ini
 [system]
 pkgs = { linux-lts linux-lts-headers linux-firmware sof-firmware base base-devel }
 init = dinit
