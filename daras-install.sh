@@ -1055,8 +1055,8 @@ mkdir -p /etc/daras /var/lib/apk
 info "Using the manifest at /etc/daras/daras.conf."
 
 info "Synchronizing declarative package state..."
-apk sync
-pacman -S geocode-glib --noconfirm
+apk sync --always-yes
+pacman -S geocode-glib --noconfirm --ask=4
 
 mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/
 if [ -f others/daras.svg ]; then
