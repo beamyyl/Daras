@@ -312,11 +312,8 @@ echo "LANG=en_US.UTF-8" > /etc/locale.conf
 info "Installing apk..."
 cat > /usr/bin/apk <<'APK_EOF'
 #!/bin/bash
-# =============================================================================
 # apk - Daras Declarative Package Sync Tool
-# usage: apk [sync | check] [--path /path/to/manifest]
-# =============================================================================
-
+# usage: apk [sync | check] [--path /path/to/manifest] [--always-yes]
 set -euo pipefail
 
 MANIFEST="/etc/daras/daras.conf"
