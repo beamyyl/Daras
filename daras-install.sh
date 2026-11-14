@@ -43,44 +43,32 @@ info "Root mount point verified."
 echo ""
 
 info "============================================================"
-info " BOOT MODE, INIT SYSTEM"
+info " FIRMWARE DETECTION"
 info "============================================================"
 echo ""
 
-while true; do
-    ask "Boot mode - UEFI or BIOS?"
-    ask "  1) UEFI  (modern systems, GPT disk)"
-    ask "  2) BIOS  (legacy / older systems, MBR or GPT disk)"
-    read -rp "  Choice [1/2]: " BOOT_CHOICE
-    case "$BOOT_CHOICE" in
-        1) BOOT_MODE="uefi"; break ;;
-        2) BOOT_MODE="bios"; break ;;
-        *) warn "Invalid choice. Enter 1 or 2." ;;
-    esac
-done
-echo ""
-
-if [ "$BOOT_MODE" = "uefi" ]; then
-    mountpoint -q /mnt/boot/efi \
-        || die "/mnt/boot/efi is not mounted. Mount your EFI partition and re-run."
-    info "UEFI mode selected. EFI mount verified."
+if [ -d /sys/firmware/efi ]; then
+    BOOT_MODE="uefi"
+    info "UEFI firmware detected."
+    mountpoint -q /mnt/boot/efi || die "/mnt/boot/efi is not mounted. Mount your EFI System Partition and re-run."
+    info "EFI mount point verified."
 else
-    info "BIOS mode selected."
+    BOOT_MODE="bios"
+    info "BIOS firmware detected."
     echo ""
     while true; do
-        ask "Enter the disk to install GRUB to (e.g. /dev/sda, /dev/vda)."
-        ask "Whole disk, NOT a partition."
+        ask "Enter the disk (not a partition) to install GRUB to (e.g. /dev/sda, /dev/vda)."
         read -rp "  Install disk: " GRUB_DISK
-        if [ -n "$GRUB_DISK" ] && [ -b "$GRUB_DISK" ]; then
+        if [ -b "$GRUB_DISK" ] && [ "$(lsblk -dnro TYPE "$GRUB_DISK" 2>/dev/null)" = "disk" ]; then
             break
         fi
-        warn "Invalid block device or empty. Please try again."
+        warn "Invalid disk. Please enter a whole block device."
     done
     info "GRUB will be installed to: $GRUB_DISK"
 fi
-echo ""
 
-info "Selected: boot=$BOOT_MODE"
+echo ""
+info "Selected firmware mode: $BOOT_MODE"
 echo ""
 
 info "============================================================"
