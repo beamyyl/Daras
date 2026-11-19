@@ -695,14 +695,14 @@ if [[ "\$ACTION" == "check" ]]; then
 fi
 
 if [[ "\$ACTION" == "sync" ]]; then
-    if [[ \${#MISSING_PACKAGES[@]} -gt 0 ]]; then
-        echo -e "\${CYAN}[SYNC]\${NC} Installing declared package/group members..."
-        pacman -S --needed --noconfirm "\${PACMAN_ASK_ARGS[@]}" "\${MISSING_PACKAGES[@]}"
-    fi
-
     if [[ \${#REMOVED_PACKAGES[@]} -gt 0 ]]; then
         echo -e "\${CYAN}[SYNC]\${NC} Removing packages no longer declared..."
         pacman -Rnsdd --noconfirm "\${PACMAN_ASK_ARGS[@]}" "\${REMOVED_PACKAGES[@]}"
+    fi
+
+    if [[ \${#MISSING_PACKAGES[@]} -gt 0 ]]; then
+        echo -e "\${CYAN}[SYNC]\${NC} Installing declared package/group members..."
+        pacman -S --needed --noconfirm "\${PACMAN_ASK_ARGS[@]}" "\${MISSING_PACKAGES[@]}"
     fi
 
     : > "\$PACKAGE_STATE"
