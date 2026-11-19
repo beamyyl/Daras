@@ -138,7 +138,6 @@ init = dinit
 
 [bootmgr]
 pkgs = { $BOOTMGR_PKGS }
-# Keep these as-is, I still haven't implemented support for other bootmgrs.
 
 [desktop]
 metapkgs = { }
