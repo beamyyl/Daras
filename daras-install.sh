@@ -1211,6 +1211,7 @@ if [ -f others/daras.svg ]; then
     cp others/daras.svg /usr/share/pixmaps/daras.svg
 fi
 rm -f /usr/share/pixmaps/artixlinux-logo.svg /usr/share/pixmaps/artixlinux-logo.png /usr/share/pixmaps/artixlinux-logo-text-dark.svg /usr/share/pixmaps/artixlinux-logo-text.svg
+ln -sf /usr/share/pixmaps/daras.svg /usr/share/pixmaps/artixlinux-logo.svg && ln -sf /usr/share/pixmaps/daras.svg /usr/share/pixmaps/artixlinux-logo.png
 chmod +x others/gdmpatch.sh && ./others/gdmpatch.sh
 
 if [ -f /etc/default/grub ]; then
