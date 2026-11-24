@@ -705,13 +705,6 @@ if [[ \${#REMOVED_TARGETS[@]} -gt 0 ]]; then
     printf '  - %s\n' "\${REMOVED_TARGETS[@]}"
 fi
 
-if [[ "\$ACTION" == "check" ]]; then
-    if [[ \${#MISSING_TARGETS[@]} -gt 0 || \${#REMOVED_TARGETS[@]} -gt 0 ]]; then
-        echo -e "\${YELLOW}[CHECK]\${NC} Declarative package state differs from the manifest."
-        exit 1
-    fi
-fi
-
 if [[ "\$ACTION" == "sync" ]]; then
     if [[ \${#REMOVED_PACKAGES[@]} -gt 0 ]]; then
         echo -e "\${CYAN}[SYNC]\${NC} Removing packages no longer declared..."
@@ -796,12 +789,119 @@ for user in "\${!USER_SERVICES[@]}"; do
     fi
 done
 
+service_is_enabled() {
+    local service="\$1"
+    case "\$INIT" in
+        openrc)
+            rc-update show default 2>/dev/null | grep -Eq "(^|[[:space:]])\${service}([[:space:]]|\$)"
+            ;;
+        dinit)
+            [[ -L "/etc/dinit.d/boot.d/\$service" ]]
+            ;;
+    esac
+}
+
 if [[ "\$ACTION" == "check" ]]; then
-    if [[ \${#MISSING_TARGETS[@]} -gt 0 || \${#REMOVED_TARGETS[@]} -gt 0 || \${#USER_ADDED[@]} -gt 0 || \${#USER_REMOVED[@]} -gt 0 || \${#USER_CHANGED[@]} -gt 0 ]]; then
+    DRIFT=0
+
+    if [[ \${#MISSING_TARGETS[@]} -gt 0 || \${#REMOVED_TARGETS[@]} -gt 0 || \${#MISSING_PACKAGES[@]} -gt 0 || \${#REMOVED_PACKAGES[@]} -gt 0 ]]; then
+        echo -e "\${YELLOW}[CHECK]\${NC} Packages differ from the manifest."
+        DRIFT=1
+    fi
+
+    for user in "\${USER_ADDED[@]}"; do
+        echo -e "\${YELLOW}[CHECK]\${NC} User '\$user' would be created."
+        DRIFT=1
+    done
+    for user in "\${USER_REMOVED[@]}"; do
+        echo -e "\${YELLOW}[CHECK]\${NC} User '\$user' would be removed."
+        DRIFT=1
+    done
+    for user in "\${USER_CHANGED[@]}"; do
+        echo -e "\${YELLOW}[CHECK]\${NC} User '\$user' has a different shell or groups."
+        DRIFT=1
+    done
+
+    for service in "\${ENABLED_SERVICES[@]}"; do
+        if ! service_is_enabled "\$service"; then
+            echo -e "\${YELLOW}[CHECK]\${NC} Service '\$service' is not enabled."
+            DRIFT=1
+        fi
+    done
+    while IFS= read -r service; do
+        [[ -n "\$service" ]] || continue
+        if [[ " \${ENABLED_SERVICES[*]} " != *" \$service "* ]] && service_is_enabled "\$service"; then
+            echo -e "\${YELLOW}[CHECK]\${NC} Service '\$service' would be disabled."
+            DRIFT=1
+        fi
+    done < <(cat "\$SERVICE_STATE" 2>/dev/null || true)
+
+    declare -A check_user_services=()
+    for user in "\${!USER_SERVICES[@]}"; do
+        while IFS= read -r service; do
+            [[ -n "\$service" ]] || continue
+            check_user_services["\$user|\$service"]=1
+            if ! grep -qxF "\$user|\$service" "\$USER_SERVICE_STATE" 2>/dev/null; then
+                echo -e "\${YELLOW}[CHECK]\${NC} User service '\$service' for '\$user' would be enabled."
+                DRIFT=1
+            fi
+        done < <(parse_list "\${USER_SERVICES[\$user]}")
+    done
+    while IFS= read -r entry; do
+        [[ -n "\$entry" ]] || continue
+        if [[ -z "\${check_user_services[\$entry]+x}" ]]; then
+            echo -e "\${YELLOW}[CHECK]\${NC} User service '\${entry#*|}' for '\${entry%%|*}' would be disabled."
+            DRIFT=1
+        fi
+    done < <(cat "\$USER_SERVICE_STATE" 2>/dev/null || true)
+
+    expected_sudoers=""
+    if [[ "\$WHEEL_SUDO_MODE" == *no_sudo_password* ]]; then
+        expected_sudoers='%wheel ALL=(ALL:ALL) NOPASSWD: ALL'
+    elif [[ "\$WHEEL_SUDO_MODE" == allowed* ]]; then
+        expected_sudoers='%wheel ALL=(ALL:ALL) ALL'
+    fi
+    if [[ -n "\$expected_sudoers" ]]; then
+        if [[ ! -f /etc/sudoers.d/wheel ]] || ! printf '%s\n' "\$expected_sudoers" | cmp -s - /etc/sudoers.d/wheel || [[ "\$(stat -c '%a' /etc/sudoers.d/wheel)" != "440" ]]; then
+            echo -e "\${YELLOW}[CHECK]\${NC} /etc/sudoers.d/wheel differs from the manifest."
+            DRIFT=1
+        fi
+    elif [[ -z "\$WHEEL_SUDO_MODE" && -f /etc/sudoers.d/wheel ]]; then
+        echo -e "\${YELLOW}[CHECK]\${NC} /etc/sudoers.d/wheel would be removed."
+        DRIFT=1
+    fi
+
+    if [[ -n "\$DECLARED_HOSTNAME" && "\$(cat /etc/hostname 2>/dev/null || true)" != "\$DECLARED_HOSTNAME" ]]; then
+        echo -e "\${YELLOW}[CHECK]\${NC} Hostname differs from '\$DECLARED_HOSTNAME'."
+        DRIFT=1
+    fi
+
+    if [[ -n "\$DECLARED_TIMEZONE" && -e "/usr/share/zoneinfo/\$DECLARED_TIMEZONE" ]]; then
+        if [[ "\$(readlink -f /etc/localtime 2>/dev/null || true)" != "\$(readlink -f "/usr/share/zoneinfo/\$DECLARED_TIMEZONE")" ]]; then
+            echo -e "\${YELLOW}[CHECK]\${NC} Timezone differs from '\$DECLARED_TIMEZONE'."
+            DRIFT=1
+        fi
+    fi
+
+    if [[ -n "\$DECLARED_LOCALE" ]]; then
+        if ! grep -qxF "\$DECLARED_LOCALE \${DECLARED_LOCALE##*.}" /etc/locale.gen 2>/dev/null || [[ "\$(cat /etc/locale.conf 2>/dev/null || true)" != "LANG=\$DECLARED_LOCALE" ]]; then
+            echo -e "\${YELLOW}[CHECK]\${NC} Locale differs from '\$DECLARED_LOCALE'."
+            DRIFT=1
+        fi
+    fi
+
+    if [[ "\$CMDLINE_DECLARED" == 1 && -f /etc/default/grub ]]; then
+        if [[ "\$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"\$/\1/p' /etc/default/grub)" != "\$DECLARED_CMDLINE" ]]; then
+            echo -e "\${YELLOW}[CHECK]\${NC} Kernel cmdline differs from '\$DECLARED_CMDLINE'."
+            DRIFT=1
+        fi
+    fi
+
+    if [[ "\$DRIFT" -eq 1 ]]; then
         echo -e "\${YELLOW}[CHECK]\${NC} Declarative state differs from the manifest."
         exit 1
     fi
-    echo -e "\${GREEN}[OK]\${NC} Package and user state is present."
+    echo -e "\${GREEN}[OK]\${NC} System matches the manifest."
     exit 0
 fi
 
@@ -861,18 +961,6 @@ for service in "\${ENABLED_SERVICES[@]}"; do wanted_services["\$service"]=1; don
 mapfile -t OLD_SERVICES < <(cat "\$SERVICE_STATE" 2>/dev/null | sort -u || true)
 declare -A old_services=()
 for service in "\${OLD_SERVICES[@]}"; do [[ -n "\$service" ]] && old_services["\$service"]=1; done
-
-service_is_enabled() {
-    local service="\$1"
-    case "\$INIT" in
-        openrc)
-            rc-update show default 2>/dev/null | grep -Eq "(^|[[:space:]])\${service}([[:space:]]|\$)"
-            ;;
-        dinit)
-            [[ -L "/etc/dinit.d/boot.d/\$service" ]]
-            ;;
-    esac
-}
 
 for service in "\${!wanted_services[@]}"; do
     if [[ -z "\${old_services[\$service]+x}" ]] || ! service_is_enabled "\$service"; then
