@@ -70,6 +70,7 @@ init = openrc
 
 [bootmgr]
 pkgs = { grub efibootmgr }
+cmdline_linux = "loglevel=3 quiet"
 
 [desktop]
 metapkgs = { plasma }
@@ -97,6 +98,7 @@ hostname = daras
 
 [timezone]
 timezone = UTC
+locale = en_US.UTF-8
 
 [user:beamy]
 groups = { wheel audio video input }
@@ -113,6 +115,7 @@ init = dinit
 
 [bootmgr]
 pkgs = { grub efibootmgr }
+cmdline_linux = "loglevel=3 quiet"
 
 [desktop]
 metapkgs = { gnome }
@@ -137,6 +140,7 @@ hostname = daras
 
 [timezone]
 timezone = Europe/Amsterdam
+locale = en_US.UTF-8
 
 [1cmd]
 sh = "passwd alice && echo 'permit nopass :wheel' > /etc/doas.conf"
@@ -182,6 +186,8 @@ sudo apk sync --always-yes
 4. **System Settings**:
    - Enforces hostname in `/etc/hostname` and `/etc/hosts`.
    - Updates target timezone symlinks in `/etc/localtime`.
+   - Generates and sets the system locale (`/etc/locale.gen`, `/etc/locale.conf`).
+   - Manages `GRUB_CMDLINE_LINUX_DEFAULT` and regenerates `grub.cfg` when it changes.
    - Controls `/etc/sudoers.d/wheel` privileges based on `[sudo]` configuration (not forced to use sudo).
    - Lets you run a set of commands right after the installation (before reboot) with `[1cmd]`.
 
