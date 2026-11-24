@@ -511,6 +511,29 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
         done < <(parse_list "\${BASH_REMATCH[1]}")
     fi
 done < "\$MANIFEST"
+
+DEFAULT_NOTE=" (not declared, resetting to default)"
+HOSTNAME_NOTE=""
+TIMEZONE_NOTE=""
+LOCALE_NOTE=""
+CMDLINE_NOTE=""
+if [[ -z "\$DECLARED_HOSTNAME" ]]; then
+    DECLARED_HOSTNAME="daras"
+    HOSTNAME_NOTE="\$DEFAULT_NOTE"
+fi
+if [[ -z "\$DECLARED_TIMEZONE" ]]; then
+    DECLARED_TIMEZONE="UTC"
+    TIMEZONE_NOTE="\$DEFAULT_NOTE"
+fi
+if [[ -z "\$DECLARED_LOCALE" ]]; then
+    DECLARED_LOCALE="en_US.UTF-8"
+    LOCALE_NOTE="\$DEFAULT_NOTE"
+fi
+if [[ "\$CMDLINE_DECLARED" == 0 ]]; then
+    DECLARED_CMDLINE="loglevel=3 quiet"
+    CMDLINE_DECLARED=1
+    CMDLINE_NOTE="\$DEFAULT_NOTE"
+fi
 CURRENT_BLACKLIST_SORTED="\$(printf '%s\n' "\${BLACKLIST_PKGS[@]}" | sort)"
 PREVIOUS_BLACKLIST_SORTED=""
 if [[ -f "\$BLACKLIST_STATE" ]]; then
@@ -872,27 +895,27 @@ if [[ "\$ACTION" == "check" ]]; then
     fi
 
     if [[ -n "\$DECLARED_HOSTNAME" && "\$(cat /etc/hostname 2>/dev/null || true)" != "\$DECLARED_HOSTNAME" ]]; then
-        echo -e "\${YELLOW}[CHECK]\${NC} Hostname differs from '\$DECLARED_HOSTNAME'."
+        echo -e "\${YELLOW}[CHECK]\${NC} Hostname would be set to '\$DECLARED_HOSTNAME'\$HOSTNAME_NOTE."
         DRIFT=1
     fi
 
     if [[ -n "\$DECLARED_TIMEZONE" && -e "/usr/share/zoneinfo/\$DECLARED_TIMEZONE" ]]; then
         if [[ "\$(readlink -f /etc/localtime 2>/dev/null || true)" != "\$(readlink -f "/usr/share/zoneinfo/\$DECLARED_TIMEZONE")" ]]; then
-            echo -e "\${YELLOW}[CHECK]\${NC} Timezone differs from '\$DECLARED_TIMEZONE'."
+            echo -e "\${YELLOW}[CHECK]\${NC} Timezone would be set to '\$DECLARED_TIMEZONE'\$TIMEZONE_NOTE."
             DRIFT=1
         fi
     fi
 
     if [[ -n "\$DECLARED_LOCALE" ]]; then
-        if ! grep -qxF "\$DECLARED_LOCALE \${DECLARED_LOCALE##*.}" /etc/locale.gen 2>/dev/null || [[ "\$(cat /etc/locale.conf 2>/dev/null || true)" != "LANG=\$DECLARED_LOCALE" ]]; then
-            echo -e "\${YELLOW}[CHECK]\${NC} Locale differs from '\$DECLARED_LOCALE'."
+        if ! awk -v l="\$DECLARED_LOCALE \${DECLARED_LOCALE##*.}" '{ sub(/[[:space:]]+\$/, "") } \$0 == l { f = 1 } END { exit !f }' /etc/locale.gen 2>/dev/null || [[ "\$(cat /etc/locale.conf 2>/dev/null || true)" != "LANG=\$DECLARED_LOCALE" ]]; then
+            echo -e "\${YELLOW}[CHECK]\${NC} Locale would be set to '\$DECLARED_LOCALE'\$LOCALE_NOTE."
             DRIFT=1
         fi
     fi
 
     if [[ "\$CMDLINE_DECLARED" == 1 && -f /etc/default/grub ]]; then
         if [[ "\$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"\$/\1/p' /etc/default/grub)" != "\$DECLARED_CMDLINE" ]]; then
-            echo -e "\${YELLOW}[CHECK]\${NC} Kernel cmdline differs from '\$DECLARED_CMDLINE'."
+            echo -e "\${YELLOW}[CHECK]\${NC} Kernel cmdline would be set to '\$DECLARED_CMDLINE'\$CMDLINE_NOTE."
             DRIFT=1
         fi
     fi
@@ -1109,7 +1132,7 @@ fi
 if [[ "\$ACTION" == "sync" && -n "\$DECLARED_HOSTNAME" ]]; then
     CURRENT_HOSTNAME="\$(cat /etc/hostname 2>/dev/null || true)"
     if [[ "\$CURRENT_HOSTNAME" != "\$DECLARED_HOSTNAME" ]]; then
-        echo -e "\${CYAN}[HOSTNAME]\${NC} Setting hostname to \$DECLARED_HOSTNAME"
+        echo -e "\${CYAN}[HOSTNAME]\${NC} Setting hostname to \$DECLARED_HOSTNAME\$HOSTNAME_NOTE"
         echo "\$DECLARED_HOSTNAME" > /etc/hostname
         if [[ -f /etc/hosts ]] && grep -q '^127\.0\.1\.1' /etc/hosts; then
             sed -i "s/^127\.0\.1\.1.*/127.0.1.1   \${DECLARED_HOSTNAME}.localdomain \${DECLARED_HOSTNAME}/" /etc/hosts
@@ -1125,7 +1148,7 @@ if [[ "\$ACTION" == "sync" && -n "\$DECLARED_TIMEZONE" ]]; then
         CURRENT_TIMEZONE="\$(readlink -f /etc/localtime 2>/dev/null || true)"
         EXPECTED_TIMEZONE="\$(readlink -f "\$ZONEINFO_PATH")"
         if [[ "\$CURRENT_TIMEZONE" != "\$EXPECTED_TIMEZONE" ]]; then
-            echo -e "\${CYAN}[TIMEZONE]\${NC} Setting timezone to \$DECLARED_TIMEZONE"
+            echo -e "\${CYAN}[TIMEZONE]\${NC} Setting timezone to \$DECLARED_TIMEZONE\$TIMEZONE_NOTE"
             ln -sf "\$ZONEINFO_PATH" /etc/localtime
         fi
     else
@@ -1138,13 +1161,13 @@ if [[ "\$ACTION" == "sync" && -n "\$DECLARED_LOCALE" ]]; then
     if ! grep -qxF "\$LOCALE_LINE" /usr/share/i18n/SUPPORTED; then
         echo -e "\${YELLOW}[WARN]\${NC} Locale '\$DECLARED_LOCALE' is not supported, skipping."
     else
-        if ! grep -qxF "\$LOCALE_LINE" /etc/locale.gen; then
+        if ! awk -v l="\$LOCALE_LINE" '{ sub(/[[:space:]]+\$/, "") } \$0 == l { f = 1 } END { exit !f }' /etc/locale.gen; then
             echo -e "\${CYAN}[LOCALE]\${NC} Generating \$DECLARED_LOCALE"
             echo "\$LOCALE_LINE" >> /etc/locale.gen
             locale-gen
         fi
         if [[ "\$(cat /etc/locale.conf 2>/dev/null)" != "LANG=\$DECLARED_LOCALE" ]]; then
-            echo -e "\${CYAN}[LOCALE]\${NC} Setting LANG to \$DECLARED_LOCALE"
+            echo -e "\${CYAN}[LOCALE]\${NC} Setting LANG to \$DECLARED_LOCALE\$LOCALE_NOTE"
             echo "LANG=\$DECLARED_LOCALE" > /etc/locale.conf
         fi
     fi
@@ -1153,7 +1176,7 @@ fi
 if [[ "\$ACTION" == "sync" && "\$CMDLINE_DECLARED" == 1 && -f /etc/default/grub ]]; then
     CURRENT_CMDLINE="\$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"\$/\1/p' /etc/default/grub)"
     if [[ "\$CURRENT_CMDLINE" != "\$DECLARED_CMDLINE" ]]; then
-        echo -e "\${CYAN}[GRUB]\${NC} Setting kernel cmdline to '\$DECLARED_CMDLINE'"
+        echo -e "\${CYAN}[GRUB]\${NC} Setting kernel cmdline to '\$DECLARED_CMDLINE'\$CMDLINE_NOTE"
         if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
             CMD="\$DECLARED_CMDLINE" awk '/^GRUB_CMDLINE_LINUX_DEFAULT=/ { print "GRUB_CMDLINE_LINUX_DEFAULT=\"" ENVIRON["CMD"] "\""; next } { print }' /etc/default/grub > /etc/default/grub.new
             mv /etc/default/grub.new /etc/default/grub
