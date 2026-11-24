@@ -3,7 +3,7 @@
 **Daras Linux** is an Artix-based declarative and reproducible distribution that supports both OpenRC and dinit.
 (Daras = **D**eclarative **a**nd **r**eproducible **a**rtix **s**ystem)
 
-The installer bootstraps the base system using `basestrap`, configures init systems, and installs `apk`, which is the custom **Daras Declarative Package Sync Tool** (to not be confused with Alpine's `apk`).
+The installer bootstraps the base system using `basestrap`, configures init systems, and installs `apk`, which is the custom **Daras Declarative System Sync Tool** (to not be confused with Alpine's `apk`).
 
 ---
 
