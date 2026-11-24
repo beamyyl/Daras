@@ -138,6 +138,8 @@ init = dinit
 
 [bootmgr]
 pkgs = { $BOOTMGR_PKGS }
+# cmdline_linux = "loglevel=3 quiet"
+# Sets GRUB_CMDLINE_LINUX_DEFAULT. Leave it commented to not manage it.
 
 [desktop]
 metapkgs = { }
@@ -172,6 +174,7 @@ hostname = daras
 
 [timezone]
 # timezone = Europe/Amsterdam
+# locale = en_US.UTF-8
 
 # [1cmd]
 # sh = "your-command-here"
@@ -383,6 +386,9 @@ declare -A USER_SERVICES=()
 WHEEL_SUDO_MODE=""
 DECLARED_HOSTNAME=""
 DECLARED_TIMEZONE=""
+DECLARED_LOCALE=""
+DECLARED_CMDLINE=""
+CMDLINE_DECLARED=0
 INIT=""
 
 trim() {
@@ -451,6 +457,19 @@ while IFS= read -r line || [[ -n "\$line" ]]; do
 
     if [[ "\$SECTION" == "timezone" && "\$line" =~ ^timezone[[:space:]]*=[[:space:]]*(.+)\$ ]]; then
         DECLARED_TIMEZONE="\$(trim "\${BASH_REMATCH[1]}")"
+        continue
+    fi
+
+    if [[ "\$SECTION" == "timezone" && "\$line" =~ ^locale[[:space:]]*=[[:space:]]*(.+)\$ ]]; then
+        DECLARED_LOCALE="\$(trim "\${BASH_REMATCH[1]}")"
+        continue
+    fi
+
+    if [[ "\$SECTION" == "bootmgr" && "\$line" =~ ^cmdline_linux[[:space:]]*=(.*)\$ ]]; then
+        DECLARED_CMDLINE="\$(trim "\${BASH_REMATCH[1]}")"
+        DECLARED_CMDLINE="\${DECLARED_CMDLINE#\"}"
+        DECLARED_CMDLINE="\${DECLARED_CMDLINE%\"}"
+        CMDLINE_DECLARED=1
         continue
     fi
 
@@ -1023,6 +1042,39 @@ if [[ "\$ACTION" == "sync" && -n "\$DECLARED_TIMEZONE" ]]; then
         fi
     else
         echo -e "\${YELLOW}[WARN]\${NC} '\$DECLARED_TIMEZONE' not found under /usr/share/zoneinfo, skipping."
+    fi
+fi
+
+if [[ "\$ACTION" == "sync" && -n "\$DECLARED_LOCALE" ]]; then
+    LOCALE_LINE="\$DECLARED_LOCALE \${DECLARED_LOCALE##*.}"
+    if ! grep -qxF "\$LOCALE_LINE" /usr/share/i18n/SUPPORTED; then
+        echo -e "\${YELLOW}[WARN]\${NC} Locale '\$DECLARED_LOCALE' is not supported, skipping."
+    else
+        if ! grep -qxF "\$LOCALE_LINE" /etc/locale.gen; then
+            echo -e "\${CYAN}[LOCALE]\${NC} Generating \$DECLARED_LOCALE"
+            echo "\$LOCALE_LINE" >> /etc/locale.gen
+            locale-gen
+        fi
+        if [[ "\$(cat /etc/locale.conf 2>/dev/null)" != "LANG=\$DECLARED_LOCALE" ]]; then
+            echo -e "\${CYAN}[LOCALE]\${NC} Setting LANG to \$DECLARED_LOCALE"
+            echo "LANG=\$DECLARED_LOCALE" > /etc/locale.conf
+        fi
+    fi
+fi
+
+if [[ "\$ACTION" == "sync" && "\$CMDLINE_DECLARED" == 1 && -f /etc/default/grub ]]; then
+    CURRENT_CMDLINE="\$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"\$/\1/p' /etc/default/grub)"
+    if [[ "\$CURRENT_CMDLINE" != "\$DECLARED_CMDLINE" ]]; then
+        echo -e "\${CYAN}[GRUB]\${NC} Setting kernel cmdline to '\$DECLARED_CMDLINE'"
+        if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
+            CMD="\$DECLARED_CMDLINE" awk '/^GRUB_CMDLINE_LINUX_DEFAULT=/ { print "GRUB_CMDLINE_LINUX_DEFAULT=\"" ENVIRON["CMD"] "\""; next } { print }' /etc/default/grub > /etc/default/grub.new
+            mv /etc/default/grub.new /etc/default/grub
+        else
+            echo "GRUB_CMDLINE_LINUX_DEFAULT=\"\$DECLARED_CMDLINE\"" >> /etc/default/grub
+        fi
+        if command -v grub-mkconfig &>/dev/null && [[ -d /boot/grub ]]; then
+            grub-mkconfig -o /boot/grub/grub.cfg
+        fi
     fi
 fi
 
