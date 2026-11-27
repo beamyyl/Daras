@@ -2,7 +2,8 @@
 
 ### Requirements
 
-- Booted from the Artix live ISO. 
+- Booted from the Artix live ISO.
+- Clone the install script.
 - Run as root.
 - The target drive must be partitioned and mounted under `/mnt` before the script starts.
 
@@ -26,10 +27,12 @@ mount /dev/sda1 /mnt
 swapon /dev/sda2
 ```
 
-### Running
+### Fetching the repo and Running the installer
 
 ```bash
-chmod +x daras-install.sh
+pacman -Sy git --noconfirm
+git clone https://github.com/beamyyl/daras
+cd daras
 sudo ./daras-install.sh
 ```
 
