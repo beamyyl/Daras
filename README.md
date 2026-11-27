@@ -26,7 +26,7 @@ The installation script must be run from an **Artix Live ISO**.
 ---
 
 ## Documentation
-You can find the documentation by clicking [here](Documentation.md) 
+You can find the documentation by clicking [right here](Documentation.md).
 ---
 
 ## Declarative Configuration (`daras.conf`)
