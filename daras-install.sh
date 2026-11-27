@@ -127,7 +127,7 @@ else
         BOOTMGR_PKGS="grub efibootmgr"
     fi
 
-    SERVICE_PKGS="dbus networkmanager cronie turnstile"
+    SERVICE_PKGS="dbus elogind networkmanager cronie turnstile"
     ENABLED_SERVICES="dbus elogind NetworkManager cronie turnstiled"
 
     cat > "$MANIFEST_SOURCE" <<EOF
