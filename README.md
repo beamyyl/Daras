@@ -110,12 +110,12 @@ beamy = { pipewire wireplumber pipewire-pulse }
 
 ```ini
 [system]
-pkgs = { linux-lts linux-lts-headers linux-firmware sof-firmware base base-devel }
+pkgs = { linux-lts linux-lts-headers linux-firmware sof-firmware base base-devel plymouth }
 init = dinit
 
 [bootmgr]
 pkgs = { grub efibootmgr }
-cmdline_linux = "loglevel=3 quiet"
+cmdline_linux = "loglevel=3 quiet splash"
 
 [desktop]
 metapkgs = { gnome }
