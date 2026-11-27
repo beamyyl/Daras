@@ -124,26 +124,6 @@ alice = { pipewire wireplumber pipewire-pulse }
 
 ---
 
-## Daras Package Sync Tool (`apk`)
-
-`apk` is the declarative system manager installed to `/usr/bin/apk`. It parses `/etc/daras/daras.conf` and reconciles current system state with desired manifest declarations.
-
-### Usage
-
-```bash
-# Perform system update and reconcile state (default)
-sudo apk sync
-
-# Check state differences without making changes
-sudo apk check
-
-# Specify an alternate manifest path
-sudo apk sync --path /path/to/custom.conf
-
-# Answer with Y instead of N in a y/N conflict situation:
-sudo apk sync --always-yes
-```
-
 ### Key Functions of `apk`
 1. **Package Management**:
    - Automatically installs missing packages declared in the manifest.
