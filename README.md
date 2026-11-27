@@ -195,7 +195,7 @@ sudo apk sync --always-yes
 
 ## Use of AI in the project
 
-Some parts of the project, particularly gdmpatch.sh and the whole installer customization, were heavily AI-assisted. I openly acknowledge this rather than presenting all of the code as entirely human-written.
+Some parts of the project, particularly gdmpatch.sh and the whole installer customization and appearance, were heavily AI-assisted. I openly acknowledge this rather than presenting all of the code as entirely human-written.
 All AI-assisted code is reviewed, adapted and tested where applicable before being included in the project.
 The overall project direction, design decisions, configuration format, and final implementation choices are still made by a human.
 
