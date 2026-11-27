@@ -247,7 +247,7 @@ sudo apk sync --always-yes
 | `--sync is no longer an APK command` | Use `apk sync`. |
 
 
-### Drivers
+## Drivers
 
 The `[drivers]` section uses the same `pkgs` key as any other package section, so you list the packages you need and `apk` installs them.
 
@@ -319,3 +319,10 @@ pkgs = { vulkan-intel xf86-video-intel libva-intel-driver intel-media-driver lib
 - Only list the drivers for the GPU in your machine. Installing drivers for GPUs you don't have adds packages for no reason.
 - Keep the `lib32-` packages if you run 32-bit games or applications, for example through Steam.
 - Use `apk check` after editing the section to see what would be installed or removed.
+
+## Plymouth
+If you want to have a boot animation, you need to:
+- Add `plymouth` to any `pkgs` line
+- Add `splash` to `cmdline_linux`
+- Clone [https://github.com/beamyyl/plymouth-distro](https://github.com/beamyyl/plymouth-distro-theme)
+After this, you can just run `./plymouth-distro-theme` inside the `plymouth-distro-theme` folder and reboot.
