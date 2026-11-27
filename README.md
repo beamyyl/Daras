@@ -25,38 +25,8 @@ The installation script must be run from an **Artix Live ISO**.
 
 ---
 
-## Installation Guide
-### Step 1: Partition and Mount Target Drives
-Before executing the script, manually partition your drive and mount target file systems under `/mnt`.
-
-#### UEFI System Example:
-```bash
-mount /dev/sda2 /mnt             # Root partition
-mkdir -p /mnt/boot/efi
-mount /dev/sda1 /mnt/boot/efi    # EFI system partition
-swapon /dev/sda3                 # Swap partition (optional)
-```
-
-#### BIOS System Example:
-```bash
-mount /dev/sda1 /mnt             # Root partition
-swapon /dev/sda2                 # Swap partition (optional)
-```
-
-### Step 2: Downloading and Running the Installer
-You have to install git (by running `pacman -Sy git`), then clone the repository by running `git clone https://github.com/beamyyl/daras`, go in it by running `cd daras`. Execute the install script with root privileges:
-```bash
-chmod +x daras-install.sh
-sudo ./daras-install.sh
-```
-
-### Step 3: Interactive Wizard Options
-1. **Boot Mode Selection**: Select `1` for UEFI or `2` for BIOS.
-2. **Configuration Mode**:
-   - **Existing**: Uses `daras.conf` present in the current working directory.
-   - **Template**: Generates `/tmp/daras-template.conf` and opens `nano` or `vim` for editing prior to installation.
-3. **Root Password**: You will be prompted to set the root password inside the chroot after completion.
-
+## Documentation
+You can find the documentation by clicking [here](Documentation.md) 
 ---
 
 ## Declarative Configuration (`daras.conf`)
