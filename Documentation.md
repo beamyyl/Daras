@@ -317,8 +317,8 @@ pkgs = { vulkan-intel xf86-video-intel libva-intel-driver intel-media-driver lib
 #### Choosing a driver set
 
 - Only list the drivers for the GPU in your machine. Installing drivers for GPUs you don't have adds packages for no reason.
-- Keep the `lib32-` packages if you run 32-bit games or applications, for example through Steam.
-- Use `apk check` after editing the section to see what would be installed or removed.
+- Install the `lib32-` packages if you run 32-bit games or applications, for example through Steam.
+- Use `apk check` after editing the section to see what would be installed or removed. After, install them via `apk sync`!
 
 ## Plymouth
 If you want to have a boot animation, you need to:
@@ -326,3 +326,7 @@ If you want to have a boot animation, you need to:
 - Add `splash` to `cmdline_linux`
 - Clone [https://github.com/beamyyl/plymouth-distro](https://github.com/beamyyl/plymouth-distro-theme)
 After this, you can just run `./plymouth-distro-theme` inside the `plymouth-distro-theme` folder and reboot.
+
+## For future apk updates
+There's no need to reinstall everytime I do a major apk update. You can just clone the repo, and copy `others/apk` to `/usr/bin/apk`.
+In case there are new categories supported in the manifest, you can find those in the example templates above and add them to your own manifest.
