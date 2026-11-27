@@ -1,7 +1,5 @@
 # Daras Documentation
 
-## Installer (`daras-install.sh`)
-
 ### Requirements
 
 - Booted from the Artix live ISO. 
