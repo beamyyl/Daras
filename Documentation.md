@@ -326,6 +326,8 @@ If you want to have a boot animation, you need to:
 - Add `splash` to `cmdline_linux`
 - Clone [https://github.com/beamyyl/plymouth-distro](https://github.com/beamyyl/plymouth-distro-theme)
 After this, you can just run `./plymouth-distro-theme` inside the `plymouth-distro-theme` folder and reboot.
+If and only if you are using a display-manager, you can disable the `plymouth-quit` service via `rc-update del plymouth-quit` or `dinitctl disable plymouth-quit` for a smooth transition to your login manager.
+(this service is here, because on tty-only systems, your system wouldn't stop showing plymouth, making tty logging in impossible)
 
 ## For future apk updates
 There's no need to reinstall everytime I do a major apk update. You can just clone the repo, and copy `others/apk` to `/usr/bin/apk`.
