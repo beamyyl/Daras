@@ -242,3 +242,77 @@ sudo apk sync --always-yes
 | `metapkgs is only valid in [desktop]` | Move `metapkgs` into the `[desktop]` section. |
 | `blacklist is only valid in [packages]` | Move `blacklist` into the `[packages]` section. |
 | `--sync is no longer an APK command` | Use `apk sync`. |
+
+
+### Drivers
+
+The `[drivers]` section uses the same `pkgs` key as any other package section, so you list the packages you need and `apk` installs them.
+
+#### Package types
+
+| Package | What it provides |
+|---|---|
+| `mesa`, `lib32-mesa` | Open-source OpenGL drivers. The `lib32-` version is for 32-bit applications. |
+| `vulkan-<gpu>`, `lib32-vulkan-<gpu>` | Vulkan driver for that GPU. |
+| `libva-<gpu>-driver`, `intel-media-driver` | Hardware video decoding and encoding. |
+| `xf86-video-<gpu>` | Older X.org driver for that GPU. |
+| `intel-ucode`, `amd-ucode` | CPU microcode updates. They're not GPU drivers, but you can list them here. |
+
+Here are some example driver configurations:
+
+#### Intel
+
+```ini
+[drivers]
+pkgs = { vulkan-intel lib32-vulkan-intel libva-intel-driver lib32-libva-intel-driver intel-media-driver intel-ucode mesa }
+```
+
+#### AMD
+
+```ini
+[drivers]
+pkgs = { vulkan-radeon lib32-vulkan-radeon xf86-video-amdgpu amd-ucode lib32-mesa mesa }
+```
+
+#### NVIDIA (open-source nouveau driver)
+
+```ini
+[drivers]
+pkgs = { vulkan-nouveau lib32-vulkan-nouveau xf86-video-nouveau mesa lib32-mesa }
+```
+
+#### NVIDIA (proprietary driver)
+
+If you are using any other kernel than `linux` (like `linux-zen` or `linux-lts`), you must append `-dkms` after the selected driver and add `linux-TYPE-headers` to `[system]`.
+
+### For newer GPU's (GTX 16-series and above):
+
+```ini
+[drivers]
+pkgs = { nvidia-open }
+```
+
+### For older GPU's (580xx branch; GTX 10-series to GTX 750):
+
+```ini
+[drivers]
+pkgs = { nvidia-580xx }
+```
+
+### For even older GPU's, you will have to use the AUR and install nvidia-470xx-dkms
+
+
+#### All open-source drivers
+
+This is the list from the installer's commented example. It covers Intel, AMD, and nouveau in one place. Remove what you don't need.
+
+```ini
+[drivers]
+pkgs = { vulkan-intel xf86-video-intel libva-intel-driver intel-media-driver lib32-libva-intel-driver lib32-vulkan-intel xf86-video-amdgpu vulkan-radeon amd-ucode lib32-vulkan-radeon lib32-mesa vulkan-nouveau lib32-vulkan-nouveau xf86-video-nouveau mesa intel-ucode }
+```
+
+#### Choosing a driver set
+
+- Only list the drivers for the GPU in your machine. Installing drivers for GPUs you don't have adds packages for no reason.
+- Keep the `lib32-` packages if you run 32-bit games or applications, for example through Steam.
+- Use `apk check` after editing the section to see what would be installed or removed.
