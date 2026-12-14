@@ -321,15 +321,18 @@ if [ -f /etc/default/grub ]; then
     sed -i 's/GRUB_DISTRIBUTOR="Arch"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
     sed -i 's/GRUB_DISTRIBUTOR="Artix"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
 fi
-sed -i 's/^NAME=.*/NAME="Daras"/' /etc/os-release
-sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Daras Linux"/' /etc/os-release
-sed -i 's/^ID=.*/ID=daras/' /etc/os-release
 
-if grep -q "^LOGO=" /etc/os-release; then
-    sed -i 's/^LOGO=.*/LOGO=daras/' /etc/os-release
-else
-    echo 'LOGO=daras' >> /etc/os-release
-fi
+cat > /etc/os-release << 'OSR_EOF'
+NAME="Daras"
+PRETTY_NAME="Daras Linux"
+ID=daras
+BUILD_ID=rolling
+ANSI_COLOR="38;2;23;147;209"
+HOME_URL="https://github.com/beamyyl/Daras"
+DOCUMENTATION_URL="https://github.com/beamyyl/Daras/blob/main/Documentation.md"
+BUG_REPORT_URL="https://github.com/beamyyl/Daras/issues"
+LOGO=daras
+OSR_EOF
 
 cat > /etc/lsb-release << 'LSB_EOF'
 DISTRIB_ID="Daras"
