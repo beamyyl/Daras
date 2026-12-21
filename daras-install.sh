@@ -290,7 +290,7 @@ grep -Fxq '[daras]' /etc/pacman.conf ||
 sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 15\nILoveCandy\nColor/' /etc/pacman.conf
 
 info "Installing daras-apk..."
-pacman -Sy --noconfirm daras-apk
+pacman -Sy --noconfirm daras-apk geocode-glib --ask=4
 
 sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
@@ -301,7 +301,7 @@ info "Using the manifest at /etc/daras/daras.conf."
 
 info "Synchronizing declarative package state..."
 apk sync --always-yes
-pacman -S geocode-glib librsvg --noconfirm --ask=4
+pacman -S librsvg --noconfirm --ask=4
 
 if [ -f others/daras.svg ]; then
     mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/ 
