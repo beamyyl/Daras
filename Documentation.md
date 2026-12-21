@@ -212,6 +212,10 @@ sudo apk sync --path /path/to/custom.conf
 sudo apk sync --always-yes
 ```
 
+### Updating apk
+
+In case there are new updates to `apk`, the logs of `apk sync` will tell you exactly what has changed in the new update. In case you miss it, you can always find manifest changes in the example templates above and add them to your own manifest (if you want to use them).
+
 | Option | Description |
 |---|---|
 | `sync` | Runs `pacman -Syu`, then applies the manifest. This is the default option. |
@@ -328,6 +332,3 @@ If you want to have a boot animation, you need to:
 After this, you can just run `./plymouth-distro-theme` inside the `plymouth-distro-theme` folder and reboot.
 If and only if you are using a display-manager, you can disable the `plymouth-quit` service via `rc-update del plymouth-quit` or `dinitctl disable plymouth-quit` for a smooth transition to your login manager.
 (this service is here, because on tty-only systems your system wouldn't stop showing plymouth, making tty logging in impossible)
-
-###
-In case there are new updates to `apk`, the logs of `apk sync` will tell you exactly what has changed in the new update. In case you miss it, you can always find manifest changes in the example templates above and add them to your own manifest (if you want to use them).
