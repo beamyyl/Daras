@@ -48,8 +48,8 @@ sudo ./daras-install.sh
 
 1. Runs `basestrap` with the system packages and the chosen init system.
 2. Generates `fstab`, sets up the bootloader, and writes the in-chroot setup script.
-3. Copies `apk` from `others/apk` to `/usr/bin/apk` in the new system.
-4. Copies the repository to `/mnt/daras`, then enters the chroot.
+3. Copies the repository to `/mnt/daras`, then enters the chroot.
+4. Enables the `multilib ` `extra` and `daras` repositories and installs `daras-apk` from `[daras]`.
 5. Runs `apk sync` once inside the chroot to apply the manifest.
 6. Runs the `[1cmd]` command once (see below).
 7. Cleans up and unmounts `/mnt`.
@@ -329,6 +329,5 @@ After this, you can just run `./plymouth-distro-theme` inside the `plymouth-dist
 If and only if you are using a display-manager, you can disable the `plymouth-quit` service via `rc-update del plymouth-quit` or `dinitctl disable plymouth-quit` for a smooth transition to your login manager.
 (this service is here, because on tty-only systems your system wouldn't stop showing plymouth, making tty logging in impossible)
 
-## For future apk updates
-There's no need to reinstall everytime I do a major apk update. You can just clone the repo, and copy `others/apk` to `/usr/bin/apk`.
-In case there are new categories supported in the manifest, you can find those in the example templates above and add them to your own manifest.
+###
+In case there are new updates to `apk`, the logs of `apk sync` will tell you exactly what has changed in the new update. In case you miss it, you can always find manifest changes in the example templates above and add them to your own manifest (if you want to use them).
