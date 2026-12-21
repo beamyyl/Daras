@@ -276,30 +276,25 @@ cat > /etc/hosts <<EOF
 127.0.1.1   \${NEW_HOSTNAME}.localdomain \${NEW_HOSTNAME}
 EOF
 
-info "Enabling multilib support..."
+info "Enabling repositories..."
 pacman -S --noconfirm artix-archlinux-support
 pacman-key --populate archlinux
 
-if ! grep -q '^\[multilib\]\$' /etc/pacman.conf; then
-    cat >> /etc/pacman.conf <<'MULTILIB_EOF'
+for repo in multilib extra; do
+    grep -Fxq "[\$repo]" /etc/pacman.conf ||
+        printf '\n[%s]\nInclude = /etc/pacman.d/mirrorlist-arch\n' "\$repo" >> /etc/pacman.conf
+done
 
-[multilib]
-Include = /etc/pacman.d/mirrorlist-arch
-
-[extra]
-Include = /etc/pacman.d/mirrorlist-arch
-MULTILIB_EOF
-fi
-if ! grep -q '^\[daras\]$' /etc/pacman.conf; then
+grep -Fxq '[daras]' /etc/pacman.conf ||
     sed -i '/^\[system\]$/i [daras]\nSigLevel = Optional TrustAll\nServer = https://raw.githubusercontent.com/beamyyl/daras-repo/main/\n' /etc/pacman.conf
-fi
 sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 15\nILoveCandy\nColor/' /etc/pacman.conf
+
+info "Installing daras-apk..."
+pacman -Sy --noconfirm daras-apk
 
 sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
 echo "LANG=en_US.UTF-8" > /etc/locale.conf
-
-chmod +x /usr/bin/apk
 
 mkdir -p /etc/daras /var/lib/apk
 info "Using the manifest at /etc/daras/daras.conf."
@@ -399,8 +394,6 @@ CHROOT_EOF
 chmod +x /mnt/root/chroot-install.sh
 info "In-chroot script written."
 mkdir -p /mnt/daras && cp -r * /mnt/daras
-info "Installing apk..."
-install -Dm755 "$SCRIPT_DIR/others/apk" /mnt/usr/bin/apk
 echo ""
 
 info "============================================================"
