@@ -175,7 +175,7 @@ pkgs = { konsole dolphin }
 
 [packages]
 pkgs = { sudo neovim git fastfetch fish }
-blacklist = { geocode-glib-common }
+#blacklist = { }
 
 [services]
 pkgs = { dbus networkmanager cronie turnstile sddm }
@@ -306,7 +306,7 @@ pkgs = { nvidia-open }
 pkgs = { nvidia-580xx }
 ```
 
-### For even older GPU's, you will have to use the AUR and install nvidia-470xx-dkms
+### For even older GPU's, you will have to use the AUR and install nvidia-470xx-dkms manually.
 
 
 #### All open-source drivers

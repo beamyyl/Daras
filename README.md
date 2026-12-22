@@ -48,7 +48,6 @@ pkgs = { konsole dolphin }
 
 [packages]
 pkgs = { sudo neovim git fastfetch fish }
-blacklist = { geocode-glib-common }
 
 [fonts]
 pkgs = { ttf-iosevka-nerd }
