@@ -38,11 +38,10 @@ sudo ./daras-install.sh
 
 ### What the installer asks
 
-1. **Press ENTER** once the partitions are mounted.
-2. **Configuration mode**:
+1. **Configuration mode**:
    - *Existing*: uses `daras.conf` in the same directory as the installer.
    - *Template*: writes `/tmp/daras-template.conf` and opens it in `nano` or `vim`. Edit it, then the installer continues (for other editors, sed either nano or vim from the installer with your wanted editor).
-3. **Root password**: set inside the chroot after the install finishes.
+2. **Root password**: set inside the chroot after the install finishes.
 
 ### What the installer does
 
@@ -57,6 +56,13 @@ sudo ./daras-install.sh
 ## Manifest (`daras.conf`)
 
 The manifest lives at `/etc/daras/daras.conf` on the installed system. `apk` reads it by default. Use `--path` to read a different file.
+
+
+## Dualbooting
+If you want to dualboot Daras with another operating system you can freely do that by making a partition alongside your current OS and mounting that instead.
+After installation, you can use `os-prober` to add your other OS to GRUB. You just need to:
+- Run `echo 'GRUB_DISABLE_OS_PROBER=false' | sudo tee -a /etc/default/grub`
+- Add `os-release` to `[system]`'s `pkgs` line
 
 ### Syntax
 
