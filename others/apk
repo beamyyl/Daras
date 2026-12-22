@@ -1,5 +1,5 @@
 #!/bin/bash
-# apk - Daras Declarative Package Sync Tool
+# apk - Daras' Declarative System Sync Tool
 # usage: apk [sync | check] [--path /path/to/manifest] [--always-yes]
 set -euo pipefail
 
