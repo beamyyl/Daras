@@ -12,7 +12,6 @@ for cmd in basestrap fstabgen artix-chroot; do
 done
 
 clear
-echo ""
 echo -e "${CYAN}============================================================${NC}"
 echo -e "${CYAN}=                    DARAS INSTALLER                       =${NC}"
 echo -e "${CYAN}============================================================${NC}"
@@ -35,8 +34,7 @@ fi
 
 info "Root mount point verified."
 echo ""
-sleep 1.5
-clear
+sleep 1
 
 info "============================================================"
 info " FIRMWARE DETECTION"
@@ -65,7 +63,7 @@ fi
 echo ""
 info "Selected firmware mode: $BOOT_MODE"
 echo ""
-sleep 1.5
+sleep 1.25
 clear
 
 info "============================================================"
