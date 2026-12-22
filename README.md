@@ -14,9 +14,8 @@ The installer bootstraps the base system using `basestrap`, configures init syst
 - **System Reconciliation**: `apk` automatically syncs installed packages, package blacklists, system services, users, user groups, shells, and user services.
 - **Custom post-install cmdline**: The manifest has a `[1cmd]` section, where you can add any sort of command to be executed before booting in the actual system (like `passwd user`).
 
----
-
 ### Key Functions of `apk`
+---
 1. **Package Management**:
    - Automatically installs missing packages declared in the manifest.
    - Removes installed packages that are omitted from the manifest or listed in `blacklist`.
