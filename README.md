@@ -33,15 +33,10 @@ The installer bootstraps the base system using `basestrap`, configures init syst
    - Controls `/etc/sudoers.d/wheel` privileges based on `[sudo]` configuration (you can also use alternatives to sudo, such as doas).
    - Lets you run a set of commands right after the installation (before reboot) with `[1cmd]`.
 
----
-
-
 ## File Structure & Requirements
 
 ### Pre-installation Requirements
 The installation script must be run from an **Artix Live ISO**. 
-
----
 
 ## Documentation
 You can find the documentation by clicking [right here](Documentation.md).
@@ -137,8 +132,6 @@ shell = /bin/bash
 [user-services]
 alice = { pipewire wireplumber pipewire-pulse }
 ```
-
----
 
 ## Use of AI in the project
 
