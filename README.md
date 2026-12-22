@@ -144,8 +144,8 @@ alice = { pipewire wireplumber pipewire-pulse }
 
 ## Use of AI in the project
 
-Some parts of the project, particularly gdmpatch.sh, some parts of the installer and its appearance, were heavily AI-assisted. I openly acknowledge this rather than presenting all of the code as entirely human-written.
-All AI-assisted code is reviewed, adapted and tested where applicable before being included in the project.
+Some parts of the project (particularly `gdmpatch.sh` and the installer's looks) were heavily AI-assisted. I openly acknowledge this rather than presenting all of the code as entirely human-written.
+All AI-assisted code is reviewed and tested before being included in the project.
 The overall project direction, design decisions, configuration format, and final implementation choices are still made by a human.
 
 ## License
