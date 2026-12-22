@@ -9,14 +9,32 @@ The installer bootstraps the base system using `basestrap`, configures init syst
 
 ## Features
 
-- **Multi-Init Support**: Supports `OpenRC` and `dinit` (managed by apk).
+- **Multi-Init Support**: Supports `OpenRC` and `dinit`.
 - **Declarative System Wrapper (`apk`)**: Built-in system management engine driven by the `/etc/daras/daras.conf` configuration file.
-- **System Reconciliation**: `apk` automatically syncs installed packages, package blacklists, system services, users, user groups, shells, and user-level init services.
-- **Custom post-install cmdline**: The manifest has a `[1cmd]` section, where you can add any sort of command to be executed before booting in the actual system.
-- **Package Blacklisting**: Users can explicitly prevent unwanted packages from remaining installed.
-- **Custom Manifest Paths**: `apk --path` allows users to specify an alternative configuration file.
+- **System Reconciliation**: `apk` automatically syncs installed packages, package blacklists, system services, users, user groups, shells, and user services.
+- **Custom post-install cmdline**: The manifest has a `[1cmd]` section, where you can add any sort of command to be executed before booting in the actual system (like `passwd user`).
 
 ---
+
+### Key Functions of `apk`
+1. **Package Management**:
+   - Automatically installs missing packages declared in the manifest.
+   - Removes installed packages that are omitted from the manifest or listed in `blacklist`.
+2. **Init System and Their Services**:
+   - Manages both **OpenRC** and **dinit**, including their service runlevels for **OpenRC** (`rc-update`) or service symlinks for **dinit** (`/etc/dinit.d/boot.d/`).
+3. **User Accounts**:
+   - Creates users declared via `[user:username]` with specified shells and groups.
+   - Provisions user-level init services listed under `[user-services]`.
+4. **System Settings**:
+   - Enforces hostname in `/etc/hostname` and `/etc/hosts`.
+   - Updates target timezone symlinks in `/etc/localtime`.
+   - Generates and sets the system locale (`/etc/locale.gen`, `/etc/locale.conf`).
+   - Manages `GRUB_CMDLINE_LINUX_DEFAULT`. 
+   - Controls `/etc/sudoers.d/wheel` privileges based on `[sudo]` configuration (you can also use alternatives to sudo, such as doas).
+   - Lets you run a set of commands right after the installation (before reboot) with `[1cmd]`.
+
+---
+
 
 ## File Structure & Requirements
 
@@ -27,7 +45,6 @@ The installation script must be run from an **Artix Live ISO**.
 
 ## Documentation
 You can find the documentation by clicking [right here](Documentation.md).
----
 
 ## Declarative Configuration (`daras.conf`)
 
@@ -120,25 +137,6 @@ shell = /bin/bash
 [user-services]
 alice = { pipewire wireplumber pipewire-pulse }
 ```
-
----
-
-### Key Functions of `apk`
-1. **Package Management**:
-   - Automatically installs missing packages declared in the manifest.
-   - Removes installed packages that are omitted from the manifest or listed in `blacklist`.
-2. **Init System and Their Services**:
-   - Manages both **OpenRC** and **dinit**, including their service runlevels for **OpenRC** (`rc-update`) or service symlinks for **dinit** (`/etc/dinit.d/boot.d/`).
-3. **User Account Lifecycle**:
-   - Creates users declared via `[user:username]` with specified shells and supplementary group memberships.
-   - Provisions user-level init services listed under `[user-services]`.
-4. **System Settings**:
-   - Enforces hostname in `/etc/hostname` and `/etc/hosts`.
-   - Updates target timezone symlinks in `/etc/localtime`.
-   - Generates and sets the system locale (`/etc/locale.gen`, `/etc/locale.conf`).
-   - Manages `GRUB_CMDLINE_LINUX_DEFAULT` and regenerates `grub.cfg` when it changes.
-   - Controls `/etc/sudoers.d/wheel` privileges based on `[sudo]` configuration (not forced to use sudo).
-   - Lets you run a set of commands right after the installation (before reboot) with `[1cmd]`.
 
 ---
 
