@@ -16,31 +16,27 @@ echo ""
 echo -e "${CYAN}============================================================${NC}"
 echo -e "${CYAN}=                    DARAS INSTALLER                       =${NC}"
 echo -e "${CYAN}============================================================${NC}"
-echo ""
-info "This script will install Daras to /mnt."
-info "Your partitions must be formatted and mounted BEFORE continuing."
-echo ""
-echo "  Mount commands (UEFI):"
-echo ""
-echo "    mount /dev/sdaR /mnt"
-echo "    mkdir -p /mnt/boot/efi"
-echo "    mount /dev/sdaB /mnt/boot/efi"
-echo "    swapon /dev/sdaX"
-echo ""
-echo "  Mount commands (BIOS):"
-echo ""
-echo "    mount /dev/sdaR /mnt"
-echo "    swapon /dev/sdaX"
-echo ""
-warn "If your partitions are NOT yet mounted, press Ctrl+C now,"
-warn "mount them, then re-run this script."
-echo ""
-read -rp "  Press ENTER once your partitions are mounted..."
-echo ""
+if ! mountpoint -q /mnt || { [ -d /sys/firmware/efi ] && ! mountpoint -q /mnt/boot/efi; }; then
+    echo ""
+    echo "  Mount commands (UEFI):"
+    echo ""
+    echo "    mount /dev/sdaR /mnt"
+    echo "    mkdir -p /mnt/boot/efi"
+    echo "    mount /dev/sdaB /mnt/boot/efi"
+    echo "    swapon /dev/sdaX"
+    echo ""
+    echo "  Mount commands (BIOS):"
+    echo ""
+    echo "    mount /dev/sdaR /mnt"
+    echo "    swapon /dev/sdaX"
+    echo ""
+    die "You must format and mount your partitions before running the installer."
+fi
 
-mountpoint -q /mnt || die "/mnt is not mounted."
 info "Root mount point verified."
 echo ""
+sleep 1.5
+clear
 
 info "============================================================"
 info " FIRMWARE DETECTION"
@@ -50,7 +46,6 @@ echo ""
 if [ -d /sys/firmware/efi ]; then
     BOOT_MODE="uefi"
     info "UEFI firmware detected."
-    mountpoint -q /mnt/boot/efi || die "/mnt/boot/efi is not mounted. Mount your EFI System Partition and re-run."
     info "EFI mount point verified."
 else
     BOOT_MODE="bios"
@@ -70,6 +65,8 @@ fi
 echo ""
 info "Selected firmware mode: $BOOT_MODE"
 echo ""
+sleep 1.5
+clear
 
 info "============================================================"
 info " SYSTEM CONFIGURATION"
@@ -92,11 +89,11 @@ echo ""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EDITOR_CHOICE=""
 SYSTEM_PKGS="linux linux-firmware sof-firmware base base-devel"
-    if [ "$CONFIG_MODE" = "existing" ]; then
-        MANIFEST_SOURCE="$SCRIPT_DIR/daras.conf"
-        [ -f "$MANIFEST_SOURCE" ] || die "No daras.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
+if [ "$CONFIG_MODE" = "existing" ]; then
+    MANIFEST_SOURCE="$SCRIPT_DIR/daras.conf"
+    [ -f "$MANIFEST_SOURCE" ] || die "No daras.conf found next to this script at '$MANIFEST_SOURCE'. Place one there, or choose Template instead."
 
-        if ! grep -q '^\[system\]$' "$MANIFEST_SOURCE"; then
+    if ! grep -q '^\[system\]$' "$MANIFEST_SOURCE"; then
         sed -i 's/^\[kernel\]$/[system]/' "$MANIFEST_SOURCE"
     fi
     if ! grep -q '^\[system\]$' "$MANIFEST_SOURCE"; then
@@ -105,6 +102,7 @@ SYSTEM_PKGS="linux linux-firmware sof-firmware base base-devel"
     info "Using existing configuration: $MANIFEST_SOURCE"
 else
     MANIFEST_SOURCE="/tmp/daras-template.conf"
+    clear
 
     while true; do
         ask "Which editor would you like to use?"
@@ -118,9 +116,10 @@ else
         esac
     done
     echo ""
+    clear
 
     info "Installing $EDITOR_CHOICE so you can edit the manifest..."
-    pacman -Sy --noconfirm nano vim glibc
+    pacman -Sy --noconfirm "$EDITOR_CHOICE" glibc
 
     BOOTMGR_PKGS="grub"
     if [ "$BOOT_MODE" = "uefi" ]; then
@@ -186,11 +185,13 @@ hostname = daras
 # [user-services]
 # beamy = { pipewire wireplumber pipewire-pulse }
 EOF
+clear
 
-    info "Opening $MANIFEST_SOURCE in $EDITOR_CHOICE. Save and quit when you're done."
-    read -rp "  Press ENTER to open the editor..."
-    "$EDITOR_CHOICE" "$MANIFEST_SOURCE"
+info "Opening $MANIFEST_SOURCE in $EDITOR_CHOICE. Save and quit when you're done."
+read -rp "  Press ENTER to open the editor..."
+"$EDITOR_CHOICE" "$MANIFEST_SOURCE"
 fi
+clear
 
 INIT_SYSTEM="$(awk '/^\[system\]/{f=1; next} /^\[/{f=0} f && /^[[:space:]]*init[[:space:]]*=/ {sub(/^[^=]*=[[:space:]]*/, ""); print; exit}' "$MANIFEST_SOURCE")"
 case "$INIT_SYSTEM" in
@@ -224,6 +225,7 @@ echo "   System    : $SYSTEM_PKGS"
 echo ""
 read -rp "  Press ENTER to continue..."
 echo ""
+clear
 
 info "============================================================"
 info " BASE INSTALL"
@@ -283,7 +285,7 @@ pacman-key --populate archlinux
 for repo in multilib extra; do
     grep -Fxq "[\$repo]" /etc/pacman.conf ||
         printf '\n[%s]\nInclude = /etc/pacman.d/mirrorlist-arch\n' "\$repo" >> /etc/pacman.conf
-done
+    done
 
 grep -Fxq '[daras]' /etc/pacman.conf ||
     sed -i '/^\[system\]$/i [daras]\nSigLevel = Optional TrustAll\nServer = https://raw.githubusercontent.com/beamyyl/daras-repo/main/\n' /etc/pacman.conf
@@ -370,6 +372,7 @@ if [[ -n "\$ONE_CMD" && ! -e /var/lib/daras/1cmd.done ]]; then
     sh -c "\$ONE_CMD"
     touch /var/lib/daras/1cmd.done
 fi
+clear
 
 echo ""
 info "============================================================"
@@ -379,16 +382,7 @@ while ! passwd; do
     warn "Password change failed or passwords did not match. Please try again."
 done
 
-echo ""
-info "============================================================"
-info " Installation complete!"
-info "============================================================"
-info " Exit the chroot and reboot:"
-info ""
-info "   exit"
-info "   umount -R /mnt"
-info "   reboot"
-info "============================================================"
+clear
 CHROOT_EOF
 
 chmod +x /mnt/root/chroot-install.sh
@@ -408,8 +402,9 @@ info "============================================================"
 rm -rf /mnt/root/chroot-install.sh
 rm -rf /mnt/daras
 info "Unmounting filesystems..."
-umount -R /mnt 2>/dev/null
+umount -R /mnt || die "Failed to unmount /mnt. Please unmount manually before rebooting."
 
+clear
 echo ""
 info "============================================================"
 info " All done! Remove your installation media and reboot."
