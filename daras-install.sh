@@ -100,7 +100,6 @@ if [ "$CONFIG_MODE" = "existing" ]; then
     info "Using existing configuration: $MANIFEST_SOURCE"
 else
     MANIFEST_SOURCE="/tmp/daras-template.conf"
-    clear
 
     while true; do
         ask "Which editor would you like to use?"
