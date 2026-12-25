@@ -323,7 +323,7 @@ ID=daras
 BUILD_ID=rolling
 ANSI_COLOR="38;2;23;147;209"
 HOME_URL="https://github.com/beamyyl/Daras"
-DOCUMENTATION_URL="https://github.com/beamyyl/Daras/blob/main/Documentation.md"
+DOCUMENTATION_URL="https://github.com/beamyyl/Daras/wiki"
 BUG_REPORT_URL="https://github.com/beamyyl/Daras/issues"
 LOGO=daras
 OSR_EOF
