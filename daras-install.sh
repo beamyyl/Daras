@@ -144,7 +144,7 @@ pkgs = { }
 # Inside of 'metapkgs', you should add a desktop environment (ex: plasma). 'pkgs' is mostly for apps like 'dolphin konsole...', but you can still add anything you'd like!
 
 [packages]
-pkgs = { sudo neovim }
+pkgs = { sudo $EDITOR }
 # blacklist = { }
 
 [fonts]
