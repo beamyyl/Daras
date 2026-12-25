@@ -5,8 +5,6 @@
 
 The installer bootstraps the base system using `basestrap`, configures init systems, and installs `apk`, which is the custom **Daras Declarative System Sync Tool** (to not be confused with Alpine's `apk`).
 
----
-
 ## Wiki
 Check out https://github.com/beamyyl/Daras/wiki for the documentation.
 
