@@ -139,6 +139,7 @@ pkgs = { $BOOTMGR_PKGS }
 
 [desktop]
 metapkgs = { }
+# Add your DE here ^
 pkgs = { }
 # Inside of 'metapkgs', you should add a desktop environment (ex: plasma). 'pkgs' is mostly for apps like 'dolphin konsole...', but you can still add anything you'd like!
 
@@ -147,7 +148,8 @@ pkgs = { sudo neovim }
 # blacklist = { }
 
 [fonts]
-pkgs = { ttf-iosevka-nerd ttf-adwaitamono-nerd }
+pkgs = { ttf-iosevka-nerd }
+# List your font package names here. For custom fonts that aren't in the repository, you can add them to `~/.local/share/fonts`.
 
 [services]
 # pkgs = { $SERVICE_PKGS pipewire wireplumber pipewire-pulse }
@@ -163,6 +165,7 @@ pkgs = { }
 [sudo]
 # wheel = allowed
 # wheel = allowed no_sudo_password
+# Choosing the first option will require all users from the wheel group to put their password when using `sudo`. When you add no_sudo_password, it removes that requirement.
 # If you wish to use doas / others, comment/delete the whole sudo section, remove it from [packages] and add it to blacklist. The doas package is 'opendoas' and the doas configuration *must be edited manually*. For other sudo configurations, use 'visudo'.
 
 [hostname]
@@ -179,6 +182,7 @@ hostname = daras
 # [user:beamy]
 # groups = { wheel audio video input }
 # shell = /bin/bash
+# If you wish to change the shell, for example to fish, you must also add it to the [packages] line, NOT just 'shell = /bin/bash'.
 # [user-services]
 # beamy = { pipewire wireplumber pipewire-pulse }
 EOF
