@@ -408,5 +408,5 @@ umount -R /mnt || die "Failed to unmount /mnt. Please unmount manually before re
 clear
 echo ""
 info "============================================================"
-info " All done! Remove your installation media and reboot."
+info " All done! You can now reboot."
 info "============================================================"
