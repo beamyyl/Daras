@@ -1,4 +1,4 @@
-# Daras Linux
+# Daras Linux 💧
 
 **Daras Linux** is an Artix-based declarative and reproducible distribution that supports both OpenRC and dinit.
 (Daras = **D**eclarative **a**nd **r**eproducible **a**rtix **s**ystem)
