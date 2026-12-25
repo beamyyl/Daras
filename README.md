@@ -65,7 +65,7 @@ pkgs = { sudo neovim git fastfetch fish }
 pkgs = { ttf-iosevka-nerd }
 
 [services]
-pkgs = { dbus networkmanager cronie turnstile sddm }
+pkgs = { dbus networkmanager cronie turnstile pipewire wireplumber pipewire-pulse sddm }
 enabled = { dbus elogind NetworkManager cronie turnstile sddm }
 
 [drivers]
