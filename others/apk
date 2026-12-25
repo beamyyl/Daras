@@ -65,7 +65,7 @@ mkdir -p "$STATE_DIR"
 echo -e "${CYAN}[APK]${NC} Reading manifest: $MANIFEST"
 
 if [[ "$ACTION" == "sync" ]]; then
-    echo -e "${CYAN}[UPGRADE]${NC} Running pacman -Syu..."
+    echo -e "${CYAN}[UPGRADE]${NC} Updating the system..."
     pacman -Syu --noconfirm "${PACMAN_ASK_ARGS[@]}"
 fi
 
@@ -626,7 +626,7 @@ if [[ "$ACTION" == "check" ]]; then
     fi
 
     if [[ "$DRIFT" -eq 1 ]]; then
-        echo -e "${YELLOW}[CHECK]${NC} Declarative state differs from the manifest."
+        echo -e "${YELLOW}[CHECK]${NC} Current state differs from the manifest."
         exit 1
     fi
     echo -e "${GREEN}[OK]${NC} System matches the manifest."
