@@ -7,6 +7,8 @@ The installer bootstraps the base system using `basestrap`, configures init syst
 
 ---
 
+## Wiki
+Check out https://github.com/beamyyl/Daras/wiki for the documentation.
 
 ## Features
 
