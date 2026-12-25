@@ -292,8 +292,8 @@ grep -Fxq '[daras]' /etc/pacman.conf ||
     sed -i '/^\[system\]$/i [daras]\nSigLevel = Optional TrustAll\nServer = https://raw.githubusercontent.com/beamyyl/daras-repo/main/\n' /etc/pacman.conf
 sed -i 's/^\s*#\?\s*ParallelDownloads.*/ParallelDownloads = 15\nILoveCandy\nColor/' /etc/pacman.conf
 
-info "Installing daras-apk..."
-pacman -Sy --noconfirm daras-apk geocode-glib --ask=4
+info "Installing daras-apk and daras-base..."
+pacman -Sy --noconfirm daras-apk daras-base geocode-glib --ask=4
 
 sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
@@ -319,24 +319,6 @@ if [ -f /etc/default/grub ]; then
     sed -i 's/GRUB_DISTRIBUTOR="Arch"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
     sed -i 's/GRUB_DISTRIBUTOR="Artix"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
 fi
-
-cat > /etc/os-release << 'OSR_EOF'
-NAME="Daras"
-PRETTY_NAME="Daras Linux"
-ID=daras
-BUILD_ID=rolling
-ANSI_COLOR="38;2;23;147;209"
-HOME_URL="https://github.com/beamyyl/Daras"
-DOCUMENTATION_URL="https://github.com/beamyyl/Daras/wiki"
-BUG_REPORT_URL="https://github.com/beamyyl/Daras/issues"
-LOGO=daras
-OSR_EOF
-
-cat > /etc/lsb-release << 'LSB_EOF'
-DISTRIB_ID="Daras"
-DISTRIB_RELEASE="rolling"
-DISTRIB_DESCRIPTION="Daras Linux"
-LSB_EOF
 
 info "Installing GRUB..."
 if [ "\${BOOT_MODE}" = "uefi" ]; then
