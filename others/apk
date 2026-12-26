@@ -705,25 +705,26 @@ done
 
 user_service_enable() {
     local user="$1" service="$2"
-    local home uid
+    local home
+
+    id "$user" &>/dev/null || return 1
     home="$(getent passwd "$user" | cut -d: -f6)"
-    uid="$(id -u "$user")"
+    [[ -n "$home" && -d "$home" ]] || return 1
 
     case "$INIT" in
         openrc)
-            mkdir -p "$home/.config/rc/runlevels/default"
-            if [[ -e "/etc/user/init.d/$service" ]]; then
-                ln -sfn "/etc/user/init.d/$service" "$home/.config/rc/runlevels/default/$service"
-            else
+            if [[ ! -e "/etc/user/init.d/$service" ]]; then
                 echo -e "${YELLOW}[WARN]${NC} OpenRC user service '$service' not found for $user."
+                return 1
             fi
-            chown -R "$user:$user" "$home/.config"
+
+            runuser -u "$user" -- mkdir -p "$home/.config/rc/runlevels/default" || return 1
+            runuser -u "$user" -- ln -sfn "/etc/user/init.d/$service" "$home/.config/rc/runlevels/default/$service" || return 1
             ;;
         dinit)
             local user_dinit_dir="$home/.config/dinit.d"
-            mkdir -p "$user_dinit_dir/boot.d"
-
             local src=""
+
             if [[ -e "/etc/dinit.d/user/$service" ]]; then
                 src="/etc/dinit.d/user/$service"
             elif [[ -e "/usr/lib/dinit.d/user/$service" ]]; then
@@ -735,8 +736,8 @@ user_service_enable() {
                 return 1
             fi
 
-            ln -sfn "$src" "$user_dinit_dir/boot.d/$service"
-            chown -R "$user:$user" "$home/.config"
+            runuser -u "$user" -- mkdir -p "$user_dinit_dir/boot.d" || return 1
+            runuser -u "$user" -- ln -sfn "$src" "$user_dinit_dir/boot.d/$service" || return 1
             ;;
     esac
 }
@@ -744,12 +745,17 @@ user_service_enable() {
 user_service_disable() {
     local user="$1" service="$2"
     local home
+
     home="$(getent passwd "$user" 2>/dev/null | cut -d: -f6 || true)"
     [[ -n "$home" ]] || return 0
 
     case "$INIT" in
-        openrc) rm -f "$home/.config/rc/runlevels/default/$service" ;;
-        dinit) rm -f "$home/.config/dinit.d/boot.d/$service" ;;
+        openrc)
+            runuser -u "$user" -- rm -f "$home/.config/rc/runlevels/default/$service"
+            ;;
+        dinit)
+            runuser -u "$user" -- rm -f "$home/.config/dinit.d/boot.d/$service"
+            ;;
     esac
 }
 
