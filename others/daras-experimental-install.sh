@@ -310,11 +310,9 @@ chmod +x others/gdmpatch.sh && ./others/gdmpatch.sh
 
 info "Installing GRUB..."
 if [ "\${BOOT_MODE}" = "uefi" ]; then
-    pacman -S --noconfirm grub efibootmgr
     echo 'GRUB_DISABLE_BOOTNEXT=true' >> /etc/default/grub
     grub-install --target=x86_64-efi --efi-directory=/boot/efi
 else
-    pacman -S --noconfirm grub
     grub-install --recheck "\${GRUB_DISK}"
 fi
 grub-mkconfig -o /boot/grub/grub.cfg
