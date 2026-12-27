@@ -306,27 +306,13 @@ info "Synchronizing declarative package state..."
 apk sync --always-yes
 pacman -S librsvg --noconfirm --ask=4
 
-if [ -f others/daras.svg ]; then
-    mkdir -p /usr/share/icons/hicolor/scalable/apps/ && mkdir -p /usr/share/pixmaps/ 
-    cp others/daras.svg /usr/share/icons/hicolor/scalable/apps/daras.svg
-    cp others/daras.svg /usr/share/pixmaps/daras.svg
-fi
-rm -f /usr/share/pixmaps/artixlinux-logo.svg /usr/share/pixmaps/artixlinux-logo.png /usr/share/pixmaps/artixlinux-logo-text-dark.svg /usr/share/pixmaps/artixlinux-logo-text.svg
-ln -sf /usr/share/pixmaps/daras.svg /usr/share/pixmaps/artixlinux-logo.svg && ln -sf /usr/share/pixmaps/daras.svg /usr/share/pixmaps/artixlinux-logo.png
 chmod +x others/gdmpatch.sh && ./others/gdmpatch.sh
-
-if [ -f /etc/default/grub ]; then
-    sed -i 's/GRUB_DISTRIBUTOR="Arch"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
-    sed -i 's/GRUB_DISTRIBUTOR="Artix"/GRUB_DISTRIBUTOR="Daras"/' /etc/default/grub
-fi
 
 info "Installing GRUB..."
 if [ "\${BOOT_MODE}" = "uefi" ]; then
-    pacman -S --noconfirm grub efibootmgr
     echo 'GRUB_DISABLE_BOOTNEXT=true' >> /etc/default/grub
     grub-install --target=x86_64-efi --efi-directory=/boot/efi
 else
-    pacman -S --noconfirm grub
     grub-install --recheck "\${GRUB_DISK}"
 fi
 grub-mkconfig -o /boot/grub/grub.cfg
